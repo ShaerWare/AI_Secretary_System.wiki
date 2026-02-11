@@ -3,25 +3,44 @@
 ### Главная
 * [[Home]]
 
-### Админ-панель
+### Мониторинг
 * [[Dashboard]]
-* [[Chat]]
+* [[Monitoring]]
 * [[Services]]
+* [[Audit]]
+* [[Usage]]
+
+### ИИ и модели
 * [[LLM]]
 * [[TTS]]
-* [[FAQ]]
-* [[Finetune]]
-* [[Monitoring]]
 * [[Models]]
-* [[Widget]]
+* [[Finetune]]
+* [[Personas]]
+
+### Каналы
+* [[Chat]]
 * [[Telegram]]
+* [[Widget]]
 * [[GSM]]
-* [[Audit]]
+
+### Бизнес
+* [[FAQ]]
+* [[Sales]]
+* [[CRM]]
+* [[Payments]]
+
+### Система
 * [[Settings]]
+* [[Backup]]
+* [[Wiki-RAG]]
 
 ### Интеграции
 * [[Cloud-LLM-Providers]]
 * [[VLESS-Proxy]]
+
+### Справка
+* [[API-Reference]]
+* [[Troubleshooting]]
 
 ---
 
