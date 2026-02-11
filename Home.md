@@ -4,13 +4,14 @@
 
 ## Возможности системы
 
-- 🎤 **Клонирование голоса** — XTTS v2, OpenVoice, Piper TTS
-- 🤖 **Локальный LLM** — vLLM + Qwen/Llama/DeepSeek с LoRA
-- ☁️ **Облачные LLM** — Gemini, OpenAI, Claude, DeepSeek, Kimi, OpenRouter
-- 💬 **Telegram боты** — мультиинстанс с независимыми настройками
-- 🌐 **Веб-виджеты** — чат для сайтов (мультиинстанс)
-- 📞 **GSM телефония** — SIM7600E-H, голосовые звонки, SMS
-- 🎛️ **Админ-панель** — Vue 3 PWA с 14 вкладками
+- **Клонирование голоса** — XTTS v2, OpenVoice, Piper TTS
+- **Локальный LLM** — vLLM + Qwen/Llama/DeepSeek с LoRA
+- **Облачные LLM** — Gemini, OpenAI, Claude, DeepSeek, Kimi, OpenRouter
+- **Telegram боты** — мультиинстанс с воронкой продаж и платежами
+- **Веб-виджеты** — чат для сайтов (мультиинстанс)
+- **amoCRM** — OAuth2 интеграция, контакты, сделки, воронки
+- **GSM телефония** — SIM7600E-H, голосовые звонки, SMS
+- **Админ-панель** — Vue 3 PWA, i18n (ru/en), 4 роли (admin/user/web/guest)
 
 ## Навигация по документации
 
@@ -24,31 +25,21 @@
 | [[LLM]] | Настройки LLM, персоны, облачные провайдеры |
 | [[TTS]] | Настройки синтеза речи, пресеты голосов |
 | [[FAQ]] | Управление быстрыми ответами |
-| [[Finetune]] | Дообучение моделей |
+| [[Finetune]] | Дообучение моделей (LoRA) |
 | [[Monitoring]] | Мониторинг GPU/CPU, логи |
 | [[Models]] | Управление моделями HuggingFace |
-| [[Widget]] | Настройка веб-виджетов |
-| [[Telegram]] | Управление Telegram ботами |
+| [[Widget]] | Настройка веб-виджетов (мультиинстанс) |
+| [[Telegram]] | Управление Telegram ботами (мультиинстанс) |
 | [[GSM]] | GSM телефония (звонки, SMS) |
 | [[Audit]] | Аудит действий пользователей |
-| [[Settings]] | Общие настройки системы |
+| [[Settings]] | Общие настройки, бэкапы, язык, тема |
 
 ### Интеграции
 
 | Страница | Описание |
 |----------|----------|
-| [[Telegram-Integration]] | Настройка Telegram ботов |
-| [[Widget-Integration]] | Встраивание виджета на сайт |
-| [[Cloud-LLM-Providers]] | Настройка облачных провайдеров |
+| [[Cloud-LLM-Providers]] | Настройка облачных LLM провайдеров |
 | [[VLESS-Proxy]] | Настройка VLESS прокси для Gemini |
-
-### Разработка
-
-| Страница | Описание |
-|----------|----------|
-| [[API-Reference]] | Справочник по API |
-| [[Development-Setup]] | Настройка окружения разработки |
-| [[Docker-Deployment]] | Развёртывание через Docker |
 
 ---
 
@@ -58,7 +49,7 @@
 
 ```bash
 # GPU режим
-cp .env.docker .env && docker compose up -d
+cp .env.docker.example .env && docker compose up -d
 
 # CPU режим
 docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
@@ -67,10 +58,19 @@ docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
 ### Доступ к админ-панели
 
 - URL: `http://localhost:8002/admin/`
-- Логин: `admin`
-- Пароль: `admin`
+- Логин: `admin` / Пароль: `admin`
+- Демо (только чтение): `demo` / `demo`
+
+### Роли пользователей
+
+| Роль | Доступ |
+|------|--------|
+| **admin** | Полный доступ ко всем функциям |
+| **user** | Чтение + запись своих ресурсов |
+| **web** | Как user, но скрыты: Dashboard, Services, vLLM, XTTS, Models, Finetune |
+| **guest** | Только чтение (демо-доступ) |
 
 ---
 
-📖 **Версия документации:** 1.1
-📅 **Последнее обновление:** Февраль 2026
+**Версия документации:** 1.2
+**Последнее обновление:** Февраль 2026

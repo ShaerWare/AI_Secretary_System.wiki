@@ -1,9 +1,9 @@
 ## Навигация
 
-### 🏠 Главная
+### Главная
 * [[Home]]
 
-### 📱 Админ-панель
+### Админ-панель
 * [[Dashboard]]
 * [[Chat]]
 * [[Services]]
@@ -19,17 +19,10 @@
 * [[Audit]]
 * [[Settings]]
 
-### 🔌 Интеграции
+### Интеграции
 * [[Cloud-LLM-Providers]]
 * [[VLESS-Proxy]]
-* [[Telegram-Integration]]
-* [[Widget-Integration]]
-
-### 📚 Разработка
-* [[API-Reference]]
-* [[Development-Setup]]
-* [[Docker-Deployment]]
 
 ---
 
-📖 [GitHub](https://github.com/ShaerWare/AI_Secretary_System)
+[GitHub](https://github.com/ShaerWare/AI_Secretary_System)
