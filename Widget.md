@@ -84,6 +84,13 @@
 | **Voice** | ID голоса (`anna`, `marina`) |
 | **Preset** | Опциональный пресет TTS |
 
+### Rate Limiting
+
+| Параметр | Описание | По умолчанию |
+|----------|----------|--------------|
+| **Rate Limit Count** | Максимум сообщений за период | 5 |
+| **Rate Limit Hours** | Период в часах | 5 |
+
 ### Код для вставки (Code)
 
 Вкладка автоматически генерирует HTML-сниппет для вставки на сайт. Кнопка **"Копировать"** копирует код в буфер обмена.
@@ -163,11 +170,14 @@
 12. Ответ стримится через SSE: {type: "chunk", content: "..."}
 ```
 
-### Сессии
+### Сессии (Replain-style persistence)
 
-- Сессия хранится в `localStorage` браузера: `ai_chat_session_{instanceId}`
-- Каждый виджет имеет **изолированную** сессию
-- Сессии тегируются `source=widget, source_id={instance_id}` для отслеживания в админке
+Виджет сохраняет историю чата при переходе между страницами:
+
+- Session ID хранится в **cookie** (`SameSite=None; Secure`, 30 дней) и **localStorage** (cookie-first, localStorage-fallback)
+- При загрузке страницы `preloadHistory()` запрашивает сессию через `GET /widget/chat/session/{id}` (публичный, без auth, `source="widget"`)
+- Состояние open/closed отслеживается в `sessionStorage` — если чат был открыт, он auto-opens на следующей странице
+- `clearSession()` очищает cookie + localStorage + sessionStorage
 
 ## Публичный JS API
 
@@ -205,6 +215,7 @@ window.aiChat = {
 |-------|----------|----------|
 | GET | `/widget.js?instance={id}` | Динамический JS-скрипт виджета |
 | GET | `/widget/status?instance={id}` | Проверка enabled-статуса |
+| GET | `/widget/chat/session/{id}` | Загрузка истории сессии |
 
 ## RBAC
 

@@ -93,6 +93,13 @@
 | **Voice** | ID голоса (`anna`, `marina`) |
 | **Preset** | Опциональный пресет TTS |
 
+### Rate Limiting
+
+| Параметр | Описание | По умолчанию |
+|----------|----------|--------------|
+| **Rate Limit Count** | Максимум сообщений за период | 5 |
+| **Rate Limit Hours** | Период в часах | 5 |
+
 ### Сессии (Sessions)
 
 - Список активных пользовательских сессий
@@ -284,4 +291,4 @@ POST /admin/telegram/instances/{id}/start
 
 ---
 
-← [[Widget]] | [[GSM]] →
+← [[Widget]] | [[WhatsApp]] →
