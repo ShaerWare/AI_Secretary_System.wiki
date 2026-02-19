@@ -317,10 +317,84 @@ data: [DONE]\n\n
 
 ```python
 owner_id = None if user.role == "admin" else user.id
-# Пользователь видит только свои ресурсы
+# Пользователь видит только свои ресурсы + расшаренные ему
 ```
 
 Ресурсы с `owner_id`: ChatSession, BotInstance, WidgetInstance, CloudLLMProvider, TTSPreset
+
+### Совместный доступ к чатам
+
+Чат-сессии (admin source) могут быть расшарены другим пользователям с уровнями доступа `read` или `write`.
+
+При `read`-доступе пользователь может просматривать чат, но не может отправлять/редактировать/удалять сообщения. При `write` — полный доступ, аналогичный владельцу (кроме удаления сессии и управления шарами).
+
+#### Эндпоинты шаринга
+
+| Метод | Эндпоинт | Описание | Доступ |
+|-------|----------|----------|--------|
+| GET | `/admin/chat/sessions/{id}/shares` | Список шар сессии | owner/admin |
+| POST | `/admin/chat/sessions/{id}/shares` | Расшарить сессию | owner/admin, not_guest |
+| PUT | `/admin/chat/sessions/{id}/shares/{user_id}` | Изменить permission | owner/admin |
+| DELETE | `/admin/chat/sessions/{id}/shares/{user_id}` | Удалить шар | owner/admin |
+| POST | `/admin/chat/sessions/{id}/fork` | Форк сессии (глубокое копирование) | любой с доступом, not_guest |
+| GET | `/admin/chat/shareable-users` | Список пользователей для шаринга | not_guest |
+
+#### Расшарить чат
+
+```bash
+POST /admin/chat/sessions/{id}/shares
+Content-Type: application/json
+Authorization: Bearer <token>
+
+{
+  "user_id": 2,
+  "permission": "read"
+}
+```
+
+**Ответ:**
+```json
+{
+  "share": {
+    "id": 1,
+    "session_id": "chat_123",
+    "user_id": 2,
+    "permission": "read",
+    "shared_by": 1,
+    "shared_at": "2026-02-19T12:00:00"
+  }
+}
+```
+
+#### Обогащение ответов
+
+При получении сессии добавляются поля шаринга:
+
+```json
+{
+  "session": {
+    "id": "chat_123",
+    "owner_id": 1,
+    "is_shared_with_me": true,
+    "share_permission": "read",
+    "share_count": 2
+  }
+}
+```
+
+#### Форк сессии
+
+```bash
+POST /admin/chat/sessions/{id}/fork
+Content-Type: application/json
+Authorization: Bearer <token>
+
+{
+  "title": "Мой форк"
+}
+```
+
+Создаёт глубокую копию всех активных сообщений с новым `owner_id`.
 
 ## Формат ошибок
 
