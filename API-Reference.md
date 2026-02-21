@@ -246,6 +246,103 @@ GET /health
 }
 ```
 
+## Kanban (Задачи)
+
+### Эндпоинты задач
+
+| Метод | Эндпоинт | Описание | Доступ |
+|-------|----------|----------|--------|
+| GET | `/admin/kanban/tasks` | Список видимых задач | get_current_user |
+| POST | `/admin/kanban/tasks` | Создать задачу (всегда draft + private) | require_not_guest |
+| PATCH | `/admin/kanban/tasks/{id}` | Обновить задачу (автор или admin) | require_not_guest |
+| DELETE | `/admin/kanban/tasks/{id}` | Удалить задачу | require_admin |
+| POST | `/admin/kanban/reorder` | Изменить статус и позицию | require_not_guest |
+
+### Эндпоинты зависимостей
+
+| Метод | Эндпоинт | Описание | Доступ |
+|-------|----------|----------|--------|
+| POST | `/admin/kanban/dependencies` | Добавить зависимость (409 при цикле) | require_not_guest |
+| DELETE | `/admin/kanban/dependencies?blocker_id=X&dependent_id=Y` | Удалить зависимость | require_not_guest |
+
+### Эндпоинты чеклиста
+
+| Метод | Эндпоинт | Описание | Доступ |
+|-------|----------|----------|--------|
+| POST | `/admin/kanban/tasks/{id}/checklist` | Добавить пункт чеклиста | require_not_guest |
+| PATCH | `/admin/kanban/checklist/{item_id}/toggle` | Переключить выполнение | require_not_guest |
+| DELETE | `/admin/kanban/checklist/{item_id}` | Удалить пункт | require_not_guest |
+
+### Создать задачу
+
+```bash
+POST /admin/kanban/tasks
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "title": "Настроить интеграцию",
+  "description": "Подключить API",
+  "assignee": "admin",
+  "due_date": "2026-03-01",
+  "tags": ["интеграция", "api"]
+}
+```
+
+**Ответ:**
+```json
+{
+  "task": {
+    "id": 1,
+    "title": "Настроить интеграцию",
+    "description": "Подключить API",
+    "status": "draft",
+    "is_private": true,
+    "assignee": "admin",
+    "created_by": "admin",
+    "start_date": null,
+    "due_date": "2026-03-01",
+    "position": 0,
+    "tags": ["интеграция", "api"],
+    "checklist": [],
+    "blockers": [],
+    "dependents": [],
+    "created": "2026-02-21T00:00:00",
+    "updated": "2026-02-21T00:00:00"
+  }
+}
+```
+
+### Обновить задачу
+
+```bash
+PATCH /admin/kanban/tasks/1
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "status": "in_progress",
+  "assignee": "admin"
+}
+```
+
+При смене статуса с `draft` на любой другой — задача автоматически становится публичной (`is_private: false`).
+
+### Добавить зависимость
+
+```bash
+POST /admin/kanban/dependencies
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "blocker_id": 1,
+  "dependent_id": 2
+}
+```
+
+Возвращает **409** если зависимость создаёт цикл или целевая задача приватная.
+
 ## URL паттерны
 
 ### CRUD ресурсов

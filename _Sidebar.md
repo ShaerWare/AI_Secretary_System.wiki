@@ -29,6 +29,7 @@
 * [[FAQ]]
 * [[Sales]]
 * [[CRM]]
+* [[Tasks]]
 * [[Payments]]
 
 ### Система

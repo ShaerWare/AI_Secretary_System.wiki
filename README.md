@@ -20,6 +20,7 @@ wiki-pages/
 ├── Widget.md            # Вкладка Widget
 ├── Telegram.md          # Вкладка Telegram
 ├── Audit.md             # Вкладка Audit
+├── Tasks.md             # Вкладка Tasks (Задачи)
 ├── Settings.md          # Вкладка Settings
 ├── Cloud-LLM-Providers.md
 ├── VLESS-Proxy.md
