@@ -20,6 +20,7 @@
 
 ### Каналы
 * [[Chat]]
+* [[Chat-Sharing]]
 * [[Telegram]]
 * [[WhatsApp]]
 * [[Widget]]
@@ -29,21 +30,24 @@
 * [[FAQ]]
 * [[Sales]]
 * [[CRM]]
-* [[Tasks]]
 * [[Payments]]
+* [[Kanban]]
 
 ### Система
 * [[Settings]]
 * [[Backup]]
 * [[Wiki-RAG]]
+* [[Deployment-Profiles]]
 
 ### Интеграции
 * [[Cloud-LLM-Providers]]
+* [[Claude-Code]]
 * [[VLESS-Proxy]]
 
 ### Справка
 * [[Installation]]
 * [[Cloud-AI-Training]]
+* [[Response-Pipeline]]
 * [[API-Reference]]
 * [[Troubleshooting]]
 
