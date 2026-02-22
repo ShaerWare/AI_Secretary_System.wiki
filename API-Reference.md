@@ -20,9 +20,12 @@ Content-Type: application/json
 ```json
 {
   "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "token_type": "Bearer"
+  "token_type": "bearer",
+  "expires_in": 86400
 }
 ```
+
+При логине создаётся серверная сессия с записью IP-адреса и User-Agent. Токен содержит `jti` (уникальный ID сессии), который проверяется при каждом запросе.
 
 ### Использование токена
 
@@ -37,12 +40,82 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 | Метод | Эндпоинт | Описание |
 |-------|----------|----------|
-| POST | `/admin/auth/login` | Вход (получение JWT) |
+| POST | `/admin/auth/login` | Вход (получение JWT + создание сессии) |
 | GET | `/admin/auth/me` | Текущий пользователь |
 | GET | `/admin/auth/status` | Статус аутентификации |
 | GET | `/admin/auth/profile` | Профиль пользователя |
 | PUT | `/admin/auth/profile` | Обновление профиля |
-| POST | `/admin/auth/change-password` | Смена пароля |
+| POST | `/admin/auth/change-password` | Смена пароля (отзыв всех сессий + новый токен) |
+| GET | `/admin/auth/sessions` | Список активных сессий текущего пользователя |
+| DELETE | `/admin/auth/sessions/{jti}` | Отзыв конкретной сессии |
+
+### Управление сессиями
+
+Каждый вход создаёт серверную сессию. Сессии можно просматривать и отзывать (revoke). При отзыве сессии токен мгновенно становится недействительным.
+
+#### Список активных сессий
+
+```bash
+GET /admin/auth/sessions
+Authorization: Bearer <token>
+```
+
+**Ответ:**
+```json
+[
+  {
+    "token_jti": "550e8400-e29b-41d4-a716-446655440000",
+    "ip_address": "192.168.1.100",
+    "user_agent": "Mozilla/5.0 ...",
+    "created_at": "2026-02-22T03:00:00",
+    "expires_at": "2026-02-23T03:00:00",
+    "revoked_at": null
+  }
+]
+```
+
+#### Отзыв сессии
+
+```bash
+DELETE /admin/auth/sessions/{jti}
+Authorization: Bearer <token>
+```
+
+- Обычные пользователи могут отзывать только свои сессии
+- Администраторы могут отзывать любые сессии
+- После отзыва токен возвращает 401
+
+**Ответ:** `{"message": "Session revoked"}`
+
+#### Смена пароля (обновлённое поведение)
+
+```bash
+POST /admin/auth/change-password
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "old_password": "current",
+  "new_password": "new_secure_password"
+}
+```
+
+**Ответ:** Все существующие сессии отзываются, возвращается новый токен:
+```json
+{
+  "message": "Password updated successfully",
+  "access_token": "eyJ...",
+  "token_type": "bearer",
+  "expires_in": 86400
+}
+```
+
+#### Автоматический отзыв сессий
+
+Все активные сессии пользователя автоматически отзываются при:
+- Смене пароля (`POST /admin/auth/change-password`)
+- Смене роли (через `manage_users.py set-role`)
+- Деактивации аккаунта (через `manage_users.py disable`)
 
 ## OpenAI-совместимые эндпоинты
 
