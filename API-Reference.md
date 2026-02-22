@@ -324,15 +324,25 @@ GET /health
 
 ## Kanban (Задачи)
 
+### Эндпоинты проектов (GitHub-привязка)
+
+| Метод | Эндпоинт | Описание | Доступ |
+|-------|----------|----------|--------|
+| GET | `/admin/kanban/projects` | Список всех проектов | get_current_user |
+| POST | `/admin/kanban/projects` | Создать проект (GitHub-привязка) | require_admin |
+| PATCH | `/admin/kanban/projects/{id}` | Обновить проект | require_admin |
+| DELETE | `/admin/kanban/projects/{id}` | Удалить проект | require_admin |
+| POST | `/admin/kanban/projects/{id}/sync` | Полная синхронизация GitHub issues | require_not_guest |
+
 ### Эндпоинты задач
 
 | Метод | Эндпоинт | Описание | Доступ |
 |-------|----------|----------|--------|
-| GET | `/admin/kanban/tasks` | Список видимых задач | get_current_user |
+| GET | `/admin/kanban/tasks?project_id=N` | Список задач проекта (null = локальные) | get_current_user |
 | POST | `/admin/kanban/tasks` | Создать задачу (всегда draft + private) | require_not_guest |
-| PATCH | `/admin/kanban/tasks/{id}` | Обновить задачу (автор или admin) | require_not_guest |
+| PATCH | `/admin/kanban/tasks/{id}` | Обновить задачу (+ push на GitHub) | require_not_guest |
 | DELETE | `/admin/kanban/tasks/{id}` | Удалить задачу | require_admin |
-| POST | `/admin/kanban/reorder` | Изменить статус и позицию | require_not_guest |
+| POST | `/admin/kanban/reorder` | Изменить статус и позицию (+ push на GitHub) | require_not_guest |
 
 ### Эндпоинты зависимостей
 
@@ -348,6 +358,35 @@ GET /health
 | POST | `/admin/kanban/tasks/{id}/checklist` | Добавить пункт чеклиста | require_not_guest |
 | PATCH | `/admin/kanban/checklist/{item_id}/toggle` | Переключить выполнение | require_not_guest |
 | DELETE | `/admin/kanban/checklist/{item_id}` | Удалить пункт | require_not_guest |
+
+### Создать проект
+
+```bash
+POST /admin/kanban/projects
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "AI Secretary",
+  "github_owner": "ShaerWare",
+  "github_repo": "AI_Secretary_System",
+  "github_token": "ghp_xxx...",
+  "webhook_secret": "my-secret",
+  "label_mapping": {"todo": "status:todo", "in_progress": "status:in_progress", "review": "status:review"},
+  "sync_enabled": true
+}
+```
+
+**Ответ:** `{"project": {...}}` (токен не возвращается, только `has_token: true/false`)
+
+### Синхронизация GitHub issues
+
+```bash
+POST /admin/kanban/projects/1/sync
+Authorization: Bearer <token>
+```
+
+**Ответ:** `{"created": 15, "updated": 3, "total": 18}`
 
 ### Создать задачу
 
@@ -380,6 +419,8 @@ Content-Type: application/json
     "due_date": "2026-03-01",
     "position": 0,
     "tags": ["интеграция", "api"],
+    "project_id": null,
+    "github_issue_number": null,
     "checklist": [],
     "blockers": [],
     "dependents": [],
@@ -402,7 +443,7 @@ Content-Type: application/json
 }
 ```
 
-При смене статуса с `draft` на любой другой — задача автоматически становится публичной (`is_private: false`).
+При смене статуса с `draft` на любой другой — задача автоматически становится публичной (`is_private: false`). Для GitHub-привязанных задач статус также обновляется на GitHub (лейблы + open/close).
 
 ### Добавить зависимость
 
@@ -463,7 +504,7 @@ data: [DONE]\n\n
 **Доступные вебхуки:**
 - `/webhooks/amocrm` — amoCRM webhook
 - `/webhooks/yoomoney` — YooMoney payments
-- `/webhooks/github` — GitHub CI/CD
+- `/webhooks/github` — GitHub PR events + Issues (kanban sync)
 
 ## RBAC (контроль доступа)
 
