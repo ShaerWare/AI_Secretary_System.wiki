@@ -223,25 +223,52 @@ Content-Type: application/json
 - **Модели**: `Role`, `RolePermission` в `db/models.py`
 - **Репозиторий**: `RoleRepository` в `db/repositories/role.py`
 - **Менеджер**: `AsyncRoleManager` в `db/integration.py`
-- **Auth-хелперы**: `level_gte()`, `get_role_for_legacy()`, `get_user_permissions()` в `auth_manager.py`
+- **Auth-хелперы**: `level_gte()`, `get_role_for_legacy()`, `get_user_permissions()`, `require_permission()`, `user_has_level()`, `invalidate_permissions_cache()` в `auth_manager.py`
+- **Кеш прав**: `PermissionsCache` в `auth_manager.py` — in-memory кеш role→permissions, избегает обращения к БД на каждый запрос
 - **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_admin`)
 - **Сидирование**: `_seed_system_roles()` в `orchestrator.py` (идемпотентно, при старте)
 - **Миграция**: `alembic/versions/20260222_0003_create_roles_permissions.py`
 
 ### Проверка прав
 
+**Вариант 1 — dependency (рекомендуемый).** `require_permission(module, min_level)` — фабрика FastAPI-зависимости. Проверяет уровень, заполняет `user.permissions`, возвращает 403 при недостаточных правах:
+
+```python
+from auth_manager import require_permission, user_has_level, User
+
+@router.get("/items")
+async def list_items(user: User = Depends(require_permission("chat", "view"))):
+    # user.permissions уже заполнен
+    ...
+
+@router.delete("/items/{id}")
+async def delete_item(id: int, user: User = Depends(require_permission("chat", "manage"))):
+    ...
+```
+
+**Вариант 2 — inline-проверка.** `user_has_level(user, module, min_level)` — синхронный хелпер для дополнительных проверок внутри эндпоинта. Требует, чтобы `user.permissions` уже был заполнен (через `require_permission`):
+
+```python
+@router.put("/items/{id}")
+async def update_item(id: int, user: User = Depends(require_permission("chat", "edit"))):
+    if user_has_level(user, "chat", "manage"):
+        # manage-уровень может обновлять чужие записи
+        ...
+```
+
+**Вариант 3 — ручной запрос (legacy).** `get_user_permissions(user)` — async-функция, использует кеш:
+
 ```python
 from auth_manager import get_user_permissions, level_gte
 
-# Получить все права пользователя
 permissions = await get_user_permissions(user)
-# → {"chat": "edit", "faq": "edit", "audit": "view", ...}
-
-# Проверить уровень
 if level_gte(permissions.get("chat", ""), "edit"):
-    # Пользователь может редактировать чат
     ...
 ```
+
+### Кеш прав
+
+`PermissionsCache` кеширует маппинг role_name → permissions dict в памяти. При изменении роли (update/delete через API) кеш автоматически инвалидируется вызовом `invalidate_permissions_cache()` из `roles.py`.
 
 ---
 
