@@ -35,6 +35,7 @@
 
 ### Система
 * [[Settings]]
+* [[RBAC]]
 * [[Backup]]
 * [[Wiki-RAG]]
 * [[Deployment-Profiles]]

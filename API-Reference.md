@@ -50,6 +50,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 | POST | `/admin/auth/change-password` | Смена пароля (отзыв всех сессий + новый токен) |
 | GET | `/admin/auth/sessions` | Список активных сессий текущего пользователя |
 | DELETE | `/admin/auth/sessions/{jti}` | Отзыв конкретной сессии |
+| GET | `/admin/auth/permissions` | Эффективные права текущего пользователя |
 
 ### Управление сессиями
 
@@ -474,7 +475,7 @@ data: [DONE]\n\n
 | `require_not_guest` | user, web, admin | Write endpoints |
 | `require_admin` | admin | Sensitive operations |
 
-### Роли пользователей
+### Legacy роли пользователей
 
 | Роль | Права | Ограничения |
 |------|-------|-------------|
@@ -482,6 +483,35 @@ data: [DONE]\n\n
 | **user** | Read + Write своих ресурсов | Полный доступ к админ-панели |
 | **web** | Как user, но упрощённый UI | Скрыты: Dashboard, Services, vLLM, Models |
 | **guest** | Read-only (demo) | Только просмотр, без изменений |
+
+### Динамические RBAC роли
+
+Параллельно legacy ролям работает система динамических ролей с матрицей прав: 16 модулей × 3 уровня (view/edit/manage). Legacy роли автоматически маппятся на RBAC: admin→admin, user/web→operator, guest→viewer.
+
+Подробнее: [[RBAC]]
+
+### Эндпоинты RBAC
+
+#### Права текущего пользователя
+
+```bash
+GET /admin/auth/permissions
+Authorization: Bearer <token>
+```
+
+**Ответ:** `{"dashboard": "manage", "chat": "manage", ...}`
+
+В облачном режиме модули `speech`, `gsm`, `system` автоматически исключаются.
+
+#### Управление ролями (admin only)
+
+| Метод | Эндпоинт | Описание |
+|-------|----------|----------|
+| GET | `/admin/roles` | Список всех ролей с правами |
+| POST | `/admin/roles` | Создать пользовательскую роль |
+| GET | `/admin/roles/{id}` | Получить роль по ID |
+| PUT | `/admin/roles/{id}` | Обновить роль |
+| DELETE | `/admin/roles/{id}` | Удалить роль (только пользовательские) |
 
 ### Изоляция данных
 

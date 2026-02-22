@@ -88,6 +88,8 @@ curl -s http://localhost:8002/admin/deployment-mode
 
 **Health endpoint** — в Cloud-режиме статус `healthy` не требует TTS (только LLM).
 
+**RBAC permission filtering** — `GET /admin/auth/permissions` автоматически исключает модули `speech`, `gsm`, `system` в Cloud-режиме.
+
 ### Frontend (админ-панель)
 
 **Скрытые вкладки в Cloud-режиме:**

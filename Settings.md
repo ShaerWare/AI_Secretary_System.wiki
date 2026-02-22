@@ -170,6 +170,8 @@ python scripts/manage_users.py delete <user>                 # Удалить
 
 Роли: `admin`, `user`, `web`, `guest`. Подробнее о ролях: [[API-Reference]].
 
+Система также поддерживает **динамические RBAC роли** с матрицей прав (16 модулей × 3 уровня). Подробнее: [[RBAC]].
+
 ## API
 
 | Endpoint | Описание |
@@ -181,8 +183,14 @@ python scripts/manage_users.py delete <user>                 # Удалить
 | `POST /admin/auth/change-password` | Сменить пароль (отзыв сессий + новый токен) |
 | `GET /admin/auth/sessions` | Список активных сессий |
 | `DELETE /admin/auth/sessions/{jti}` | Отзыв конкретной сессии |
+| `GET /admin/auth/permissions` | Эффективные права текущего пользователя |
 | `GET /admin/auth/status` | Конфигурация аутентификации |
+| `GET /admin/roles` | Список ролей с правами (admin) |
+| `POST /admin/roles` | Создать роль (admin) |
+| `GET /admin/roles/{id}` | Получить роль (admin) |
+| `PUT /admin/roles/{id}` | Обновить роль (admin) |
+| `DELETE /admin/roles/{id}` | Удалить роль (admin) |
 
 ---
 
-← [[Audit]] | [[Home]] | [[Backup]] →
+← [[Audit]] | [[Home]] | [[RBAC]] →
