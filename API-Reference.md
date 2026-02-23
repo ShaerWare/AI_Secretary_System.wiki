@@ -85,7 +85,7 @@ Authorization: Bearer <token>
 ```
 
 - Обычные пользователи могут отзывать только свои сессии
-- Администраторы могут отзывать любые сессии
+- Пользователи с `users:manage` могут отзывать любые сессии
 - После отзыва токен возвращает 401
 
 **Ответ:** `{"message": "Session revoked"}`
@@ -328,36 +328,36 @@ GET /health
 
 | Метод | Эндпоинт | Описание | Доступ |
 |-------|----------|----------|--------|
-| GET | `/admin/kanban/projects` | Список всех проектов | get_current_user |
-| POST | `/admin/kanban/projects` | Создать проект (GitHub-привязка) | require_admin |
-| PATCH | `/admin/kanban/projects/{id}` | Обновить проект | require_admin |
-| DELETE | `/admin/kanban/projects/{id}` | Удалить проект | require_admin |
-| POST | `/admin/kanban/projects/{id}/sync` | Полная синхронизация GitHub issues | require_not_guest |
+| GET | `/admin/kanban/projects` | Список всех проектов | kanban:view |
+| POST | `/admin/kanban/projects` | Создать проект (GitHub-привязка) | kanban:manage |
+| PATCH | `/admin/kanban/projects/{id}` | Обновить проект | kanban:manage |
+| DELETE | `/admin/kanban/projects/{id}` | Удалить проект | kanban:manage |
+| POST | `/admin/kanban/projects/{id}/sync` | Полная синхронизация GitHub issues | kanban:edit |
 
 ### Эндпоинты задач
 
 | Метод | Эндпоинт | Описание | Доступ |
 |-------|----------|----------|--------|
-| GET | `/admin/kanban/tasks?project_id=N` | Список задач проекта (null = локальные) | get_current_user |
-| POST | `/admin/kanban/tasks` | Создать задачу (всегда draft + private) | require_not_guest |
-| PATCH | `/admin/kanban/tasks/{id}` | Обновить задачу (+ push на GitHub) | require_not_guest |
-| DELETE | `/admin/kanban/tasks/{id}` | Удалить задачу | require_admin |
-| POST | `/admin/kanban/reorder` | Изменить статус и позицию (+ push на GitHub) | require_not_guest |
+| GET | `/admin/kanban/tasks?project_id=N` | Список задач проекта (null = локальные) | kanban:view |
+| POST | `/admin/kanban/tasks` | Создать задачу (всегда draft + private) | kanban:edit |
+| PATCH | `/admin/kanban/tasks/{id}` | Обновить задачу (+ push на GitHub) | kanban:edit |
+| DELETE | `/admin/kanban/tasks/{id}` | Удалить задачу | kanban:manage |
+| POST | `/admin/kanban/reorder` | Изменить статус и позицию (+ push на GitHub) | kanban:edit |
 
 ### Эндпоинты зависимостей
 
 | Метод | Эндпоинт | Описание | Доступ |
 |-------|----------|----------|--------|
-| POST | `/admin/kanban/dependencies` | Добавить зависимость (409 при цикле) | require_not_guest |
-| DELETE | `/admin/kanban/dependencies?blocker_id=X&dependent_id=Y` | Удалить зависимость | require_not_guest |
+| POST | `/admin/kanban/dependencies` | Добавить зависимость (409 при цикле) | kanban:edit |
+| DELETE | `/admin/kanban/dependencies?blocker_id=X&dependent_id=Y` | Удалить зависимость | kanban:edit |
 
 ### Эндпоинты чеклиста
 
 | Метод | Эндпоинт | Описание | Доступ |
 |-------|----------|----------|--------|
-| POST | `/admin/kanban/tasks/{id}/checklist` | Добавить пункт чеклиста | require_not_guest |
-| PATCH | `/admin/kanban/checklist/{item_id}/toggle` | Переключить выполнение | require_not_guest |
-| DELETE | `/admin/kanban/checklist/{item_id}` | Удалить пункт | require_not_guest |
+| POST | `/admin/kanban/tasks/{id}/checklist` | Добавить пункт чеклиста | kanban:edit |
+| PATCH | `/admin/kanban/checklist/{item_id}/toggle` | Переключить выполнение | kanban:edit |
+| DELETE | `/admin/kanban/checklist/{item_id}` | Удалить пункт | kanban:edit |
 
 ### Создать проект
 
@@ -525,7 +525,7 @@ data: [DONE]\n\n
 | `require_permission(module, level)` | Проверяет уровень прав по модулю | Эндпоинт-уровень |
 | `user_has_level(user, module, level)` | Inline-проверка внутри эндпоинта | Дополнительная логика (owner/manage) |
 
-Мигрированные роутеры: **chat.py** (21 эндпоинт), **llm.py** (42 эндпоинта), **telegram.py** (23 эндпоинта), **whatsapp.py** (10 эндпоинтов), **widget.py** (7 эндпоинтов), **bot_sales.py** (43 эндпоинта), **amocrm.py** (26 эндпоинтов), **faq.py** (8 эндпоинтов), **wiki_rag.py** (15 эндпоинтов), **stt.py** (4 эндпоинта), **services.py** (6 эндпоинтов), **monitor.py** (9 эндпоинтов), **backup.py** (8 эндпоинтов), **gsm.py** (14 эндпоинтов), **tts.py** (14 эндпоинтов). Остальные используют legacy dependencies.
+Мигрированные роутеры: **chat.py** (21), **llm.py** (42), **telegram.py** (23), **whatsapp.py** (10), **widget.py** (7), **bot_sales.py** (43), **amocrm.py** (26), **faq.py** (8), **wiki_rag.py** (15), **stt.py** (4), **services.py** (6), **monitor.py** (9), **backup.py** (8), **gsm.py** (14), **tts.py** (14), **kanban.py** (15), **audit.py** (4), **usage.py** (8), **claude_code.py** (4), **legal.py** (4). Инфраструктурные: **auth.py** (self-service, inline fix). Частично: **roles.py** (require_admin + cache).
 
 ### Legacy роли пользователей
 

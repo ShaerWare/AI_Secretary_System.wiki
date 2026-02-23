@@ -223,7 +223,7 @@ Content-Type: application/json
 | Роутер | Статус | PR |
 |--------|--------|-----|
 | `chat.py` (21 эндпоинт) | Мигрирован | #351 |
-| `kanban.py` | Legacy | — |
+| `kanban.py` (15 эндпоинтов) | Мигрирован | #357 |
 | `wiki_rag.py` (15 эндпоинтов) | Мигрирован | #355 |
 | `telegram.py` (23 эндпоинта) | Мигрирован | #353 |
 | `whatsapp.py` (10 эндпоинтов) | Мигрирован | #353 |
@@ -231,19 +231,19 @@ Content-Type: application/json
 | `llm.py` (42 эндпоинта) | Мигрирован | #352 |
 | `tts.py` (14 эндпоинтов) | Мигрирован | #356 |
 | `faq.py` (8 эндпоинтов) | Мигрирован | #355 |
-| `usage.py` | Legacy | — |
+| `usage.py` (8 эндпоинтов) | Мигрирован | #357 |
 | `services.py` (6 эндпоинтов) | Мигрирован | #356 |
 | `bot_sales.py` (43 эндпоинта) | Мигрирован | #354 |
 | `amocrm.py` (26 эндпоинтов) | Мигрирован | #354 |
-| `audit.py` | Legacy | — |
+| `audit.py` (4 эндпоинта) | Мигрирован | #357 |
 | `backup.py` (8 эндпоинтов) | Мигрирован | #356 |
 | `monitor.py` (9 эндпоинтов) | Мигрирован | #356 |
 | `stt.py` (4 эндпоинта) | Мигрирован | #356 |
 | `gsm.py` (14 эндпоинтов) | Мигрирован | #356 |
-| `claude_code.py` | Legacy | — |
-| `legal.py` | Legacy | — |
+| `claude_code.py` (4 эндпоинта) | Мигрирован | #357 |
+| `legal.py` (4 эндпоинта) | Мигрирован | #357 |
+| `auth.py` (9 эндпоинтов) | Утилитарный (self-service + inline fix) | #357 |
 | `roles.py` | Частично (require_admin + cache) | — |
-| `auth.py` | Утилитарный (логин/сессии) | — |
 
 ### Матрица прав chat.py
 
@@ -343,6 +343,54 @@ Cloud providers используют `user_has_level(user, "llm", "manage")` д�
 | `view` | 7 | GET status, config, calls, calls/active, calls/{id}, sms, ports |
 | `edit` | 2 | POST initialize, PUT config |
 | `manage` | 5 | POST calls/answer, calls/hangup, calls/dial, sms, at |
+
+### Матрица прав kanban (kanban.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 2 | GET projects, GET tasks |
+| `edit` | 9 | POST tasks, PATCH tasks/{id}, POST reorder, POST/DELETE dependencies, POST tasks/{id}/checklist, PATCH/DELETE checklist/{id} |
+| `manage` | 4 | POST/PATCH/DELETE projects, DELETE tasks/{id} |
+
+3 inline-проверки: `user_has_level(user, "kanban", "manage")` для видимости всех задач (включая приватные), редактирования чужих задач, доступа к приватным задачам при создании зависимостей.
+
+### Матрица прав audit (audit.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 3 | GET logs, GET stats, GET export |
+| `manage` | 1 | POST cleanup |
+
+Исправлена проблема безопасности: `POST /cleanup` ранее был доступен любому аутентифицированному пользователю (`get_current_user`), теперь требует `audit:manage`.
+
+### Матрица прав usage (usage.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 3 | GET logs, GET stats, GET summary |
+| `manage` | 5 | POST/PUT/DELETE limits, POST limits/bulk, POST cleanup |
+
+2 внутренних эндпоинта без авторизации: `POST /log` (логирование из бэкенда) и `GET /check/{service_type}` (проверка лимитов).
+
+### Матрица прав claude_code (claude_code.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `manage` | 4 | GET status, POST start, POST stop, POST execute |
+
+WebSocket `/ws/claude-code` использует собственный `_ws_auth` с whitelist — без изменений.
+
+### Матрица прав settings/legal (legal.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `manage` | 4 | GET/PUT terms, GET/PUT privacy |
+
+7 публичных эндпоинтов без авторизации: GET/POST consent, GET terms/privacy (public), GET consent/status, GET consent/export.
+
+### auth.py — инфраструктурный роутер
+
+Все 9 эндпоинтов сохраняют `get_current_user` (self-service: логин, профиль, сессии, пароль, права). Единственное изменение: inline-проверка в `DELETE /sessions/{jti}` — `user.role != "admin"` заменён на `user_has_level(user, "users", "manage")` для консистентности с RBAC. PR #357.
 
 ## Технические детали
 
