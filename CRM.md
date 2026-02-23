@@ -288,9 +288,17 @@ async with httpx.AsyncClient(proxies=proxies) as client:
 
 ## RBAC
 
-- **Admin** — полный доступ к CRM-интеграции
-- **User** — только своя конфигурация (по `owner_id`)
-- **Guest** — только чтение
+Все эндпоинты защищены через `require_permission("sales", level)`. Уровни: `view` (просмотр), `edit` (изменение), `manage` (OAuth/инфраструктура).
+
+| Уровень | Эндпоинты |
+|---------|-----------|
+| `view` | GET status, config, contacts, leads, leads/by-pipeline, leads/unsorted, leads/{id}, events, contacts/{id}/chats, chats/{id}/history, pipelines, sync-log, dataset-status |
+| `edit` | POST test, contacts, leads, leads/{id}/notes, chats/{id}/messages, sync, dataset-sync; PATCH leads/{id} |
+| `manage` | POST config, auth-url, disconnect, refresh-token; DELETE dataset |
+
+2 эндпоинта без авторизации: GET oauth-redirect (OAuth callback от amoCRM), POST /webhooks/amocrm (webhook).
+
+Подробнее: [[RBAC]]
 
 ---
 

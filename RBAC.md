@@ -233,8 +233,8 @@ Content-Type: application/json
 | `faq.py` | Legacy | — |
 | `usage.py` | Legacy | — |
 | `services.py` | Legacy | — |
-| `bot_sales.py` | Legacy | — |
-| `amocrm.py` | Legacy | — |
+| `bot_sales.py` (43 эндпоинта) | Мигрирован | #354 |
+| `amocrm.py` (26 эндпоинтов) | Мигрирован | #354 |
 | `audit.py` | Legacy | — |
 | `backup.py` | Legacy | — |
 | `monitor.py` | Legacy | — |
@@ -291,6 +291,16 @@ Cloud providers используют `user_has_level(user, "llm", "manage")` д�
 5 внутренних эндпоинтов в telegram.py без авторизации (bot session registration, payment logging, payment queries, YooMoney OAuth callback) — не мигрированы, остаются публичными.
 
 Все три роутера используют `user_has_level(user, "channels", "manage")` для owner_id bypass — manage видит все инстансы, остальные только свои.
+
+### Матрица прав sales (bot_sales.py + amocrm.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 32 | GET prompts, quiz, segments, followups, testimonials, hardware, abtests, subscribers, users, events, funnel, discovery, github-config (bot_sales); GET status, config, contacts, leads, events, chats, pipelines, sync-log, dataset-status (amocrm) |
+| `edit` | 32 | POST/PUT/DELETE CRUD для всех сущностей + broadcast + github-config (bot_sales); POST test, contacts, leads, notes, chat messages, sync, dataset-sync (amocrm) |
+| `manage` | 5 | POST config, auth-url, disconnect, refresh-token; DELETE dataset (amocrm — OAuth/инфраструктура) |
+
+2 внутренних эндпоинта в amocrm.py без авторизации (OAuth redirect callback, amoCRM webhook) — не мигрированы.
 
 ## Технические детали
 

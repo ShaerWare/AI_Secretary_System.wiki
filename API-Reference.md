@@ -525,7 +525,7 @@ data: [DONE]\n\n
 | `require_permission(module, level)` | Проверяет уровень прав по модулю | Эндпоинт-уровень |
 | `user_has_level(user, module, level)` | Inline-проверка внутри эндпоинта | Дополнительная логика (owner/manage) |
 
-Мигрированные роутеры: **chat.py** (21 эндпоинт), **llm.py** (42 эндпоинта), **telegram.py** (23 эндпоинта), **whatsapp.py** (10 эндпоинтов), **widget.py** (7 эндпоинтов). Остальные используют legacy dependencies.
+Мигрированные роутеры: **chat.py** (21 эндпоинт), **llm.py** (42 эндпоинта), **telegram.py** (23 эндпоинта), **whatsapp.py** (10 эндпоинтов), **widget.py** (7 эндпоинтов), **bot_sales.py** (43 эндпоинта), **amocrm.py** (26 эндпоинтов). Остальные используют legacy dependencies.
 
 ### Legacy роли пользователей
 
