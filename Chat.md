@@ -288,18 +288,33 @@
 
 ## API
 
-| Endpoint | Описание |
-|----------|----------|
-| `GET /admin/chat/sessions` | Список сессий. Параметры: `source` (фильтр по источнику), `exclude_source` (исключить источник), `group_by=source` (группировка) |
-| `POST /admin/chat/sessions` | Создать сессию (с source tracking) |
-| `GET /admin/chat/sessions/{id}` | Получить сессию с сообщениями и sibling_info |
-| `PUT /admin/chat/sessions/{id}` | Обновить (переименовать, сменить промпт, pinned, context_files, rag_mode) |
-| `DELETE /admin/chat/sessions/{id}` | Удалить сессию |
-| `POST /admin/chat/sessions/bulk-delete` | Массовое удаление |
-| `POST /admin/chat/sessions/{id}/messages` | Отправить сообщение (без стриминга) |
-| `POST /admin/chat/sessions/{id}/stream` | SSE стриминг ответа |
-| `DELETE /admin/chat/sessions/{id}/messages/{msg_id}` | Удалить сообщение |
-| `POST /admin/chat/sessions/{id}/messages/{msg_id}/summarize` | Суммаризация ветки до сообщения |
+Все эндпоинты чата защищены через `require_permission("chat", level)`. Уровни: `view` (просмотр), `edit` (создание/изменение), `manage` (полное управление включая чужие ресурсы).
+
+| Endpoint | Уровень | Описание |
+|----------|---------|----------|
+| `GET /admin/chat/sessions` | `view` | Список сессий. `manage` видит все, остальные — только свои + расшаренные |
+| `POST /admin/chat/sessions` | `edit` | Создать сессию (с source tracking) |
+| `GET /admin/chat/sessions/{id}` | `view` | Получить сессию с сообщениями и sibling_info |
+| `PUT /admin/chat/sessions/{id}` | `edit` | Обновить (переименовать, сменить промпт, pinned, context_files, rag_mode) |
+| `DELETE /admin/chat/sessions/{id}` | `edit` | Удалить сессию (owner или `manage`) |
+| `POST /admin/chat/sessions/bulk-delete` | `manage` | Массовое удаление |
+| `POST /admin/chat/sessions/{id}/messages` | `edit` | Отправить сообщение (без стриминга) |
+| `POST /admin/chat/sessions/{id}/stream` | `edit` | SSE стриминг ответа |
+| `PUT /admin/chat/sessions/{id}/messages/{msg_id}` | `edit` | Редактирование сообщения (создаёт sibling) |
+| `DELETE /admin/chat/sessions/{id}/messages/{msg_id}` | `edit` | Удалить сообщение |
+| `POST /admin/chat/sessions/{id}/messages/{msg_id}/regenerate` | `edit` | Регенерация ответа |
+| `POST /admin/chat/sessions/{id}/messages/{msg_id}/summarize` | `edit` | Суммаризация ветки до сообщения |
+| `GET /admin/chat/sessions/{id}/branches` | `view` | Дерево веток |
+| `POST /admin/chat/sessions/{id}/branches/switch` | `view` | Переключить активную ветку |
+| `POST /admin/chat/sessions/{id}/branches/new` | `edit` | Начать новую ветку |
+| `GET /admin/chat/sessions/{id}/shares` | `edit` | Список шар сессии |
+| `POST /admin/chat/sessions/{id}/shares` | `edit` | Расшарить сессию |
+| `PUT /admin/chat/sessions/{id}/shares/{user_id}` | `edit` | Изменить permission шара |
+| `DELETE /admin/chat/sessions/{id}/shares/{user_id}` | `edit` | Удалить шар |
+| `POST /admin/chat/sessions/{id}/fork` | `edit` | Форк сессии (глубокое копирование) |
+| `GET /admin/chat/shareable-users` | `view` | Список пользователей для шаринга |
+
+Подробнее о системе прав: [[RBAC]]
 
 ## Zen-режим (полноэкранный)
 

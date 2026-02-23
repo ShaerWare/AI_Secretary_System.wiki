@@ -508,7 +508,9 @@ data: [DONE]\n\n
 
 ## RBAC (контроль доступа)
 
-Система использует 3 уровня защиты эндпоинтов:
+Система использует два параллельных слоя авторизации:
+
+### Legacy dependencies (для немигрированных роутеров)
 
 | Dependency | Роли | Применение |
 |------------|------|------------|
@@ -516,18 +518,27 @@ data: [DONE]\n\n
 | `require_not_guest` | user, web, admin | Write endpoints |
 | `require_admin` | admin | Sensitive operations |
 
+### RBAC permissions (для мигрированных роутеров)
+
+| Dependency | Описание | Применение |
+|------------|----------|------------|
+| `require_permission(module, level)` | Проверяет уровень прав по модулю | Эндпоинт-уровень |
+| `user_has_level(user, module, level)` | Inline-проверка внутри эндпоинта | Дополнительная логика (owner/manage) |
+
+Мигрированные роутеры: **chat.py** (21 эндпоинт). Остальные используют legacy dependencies.
+
 ### Legacy роли пользователей
 
-| Роль | Права | Ограничения |
-|------|-------|-------------|
-| **admin** | Полный доступ | Видит все ресурсы всех пользователей |
-| **user** | Read + Write своих ресурсов | Полный доступ к админ-панели |
-| **web** | Как user, но упрощённый UI | Скрыты: Dashboard, Services, vLLM, Models |
-| **guest** | Read-only (demo) | Только просмотр, без изменений |
+| Роль | RBAC маппинг | Права | Ограничения |
+|------|-------------|-------|-------------|
+| **admin** | admin (manage all) | Полный доступ | Видит все ресурсы всех пользователей |
+| **user** | operator (edit) | Read + Write своих ресурсов | Полный доступ к админ-панели |
+| **web** | operator (edit) | Как user, но упрощённый UI | Скрыты: Dashboard, Services, vLLM, Models |
+| **guest** | viewer (view) | Read-only (demo) | Только просмотр, без изменений |
 
 ### Динамические RBAC роли
 
-Параллельно legacy ролям работает система динамических ролей с матрицей прав: 16 модулей × 3 уровня (view/edit/manage). Legacy роли автоматически маппятся на RBAC: admin→admin, user/web→operator, guest→viewer.
+Матрица прав: 16 модулей × 3 уровня (view/edit/manage). Legacy роли автоматически маппятся на RBAC через `get_role_for_legacy()`.
 
 Подробнее: [[RBAC]]
 
@@ -556,11 +567,14 @@ Authorization: Bearer <token>
 
 ### Изоляция данных
 
-Для пользователей с ролью `user` и `web` применяется фильтрация по `owner_id`:
+Для пользователей без `manage`-уровня применяется фильтрация по `owner_id`:
 
 ```python
+# Мигрированные роутеры (chat.py):
+owner_id = None if user_has_level(user, "chat", "manage") else user.id
+
+# Legacy роутеры (остальные):
 owner_id = None if user.role == "admin" else user.id
-# Пользователь видит только свои ресурсы + расшаренные ему
 ```
 
 Ресурсы с `owner_id`: ChatSession, BotInstance, WidgetInstance, CloudLLMProvider, TTSPreset
@@ -575,12 +589,12 @@ owner_id = None if user.role == "admin" else user.id
 
 | Метод | Эндпоинт | Описание | Доступ |
 |-------|----------|----------|--------|
-| GET | `/admin/chat/sessions/{id}/shares` | Список шар сессии | owner/admin |
-| POST | `/admin/chat/sessions/{id}/shares` | Расшарить сессию | owner/admin, not_guest |
-| PUT | `/admin/chat/sessions/{id}/shares/{user_id}` | Изменить permission | owner/admin |
-| DELETE | `/admin/chat/sessions/{id}/shares/{user_id}` | Удалить шар | owner/admin |
-| POST | `/admin/chat/sessions/{id}/fork` | Форк сессии (глубокое копирование) | любой с доступом, not_guest |
-| GET | `/admin/chat/shareable-users` | Список пользователей для шаринга | not_guest |
+| GET | `/admin/chat/sessions/{id}/shares` | Список шар сессии | `chat:edit` + owner/manage |
+| POST | `/admin/chat/sessions/{id}/shares` | Расшарить сессию | `chat:edit` + owner/manage |
+| PUT | `/admin/chat/sessions/{id}/shares/{user_id}` | Изменить permission | `chat:edit` + owner/manage |
+| DELETE | `/admin/chat/sessions/{id}/shares/{user_id}` | Удалить шар | `chat:edit` + owner/manage |
+| POST | `/admin/chat/sessions/{id}/fork` | Форк сессии (глубокое копирование) | `chat:edit` |
+| GET | `/admin/chat/shareable-users` | Список пользователей для шаринга | `chat:view` |
 
 #### Расшарить чат
 

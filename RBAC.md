@@ -216,6 +216,61 @@ Content-Type: application/json
 
 Уникальный индекс: `(role_id, module)` — один модуль на роль.
 
+## Статус миграции эндпоинтов
+
+Миграция роутеров с legacy `get_current_user` / `require_admin` на `require_permission()` + `user_has_level()`.
+
+| Роутер | Статус | PR |
+|--------|--------|-----|
+| `chat.py` (21 эндпоинт) | Мигрирован | #351 |
+| `kanban.py` | Legacy | — |
+| `wiki_rag.py` | Legacy | — |
+| `telegram.py` | Legacy | — |
+| `whatsapp.py` | Legacy | — |
+| `widget.py` | Legacy | — |
+| `llm.py` | Legacy | — |
+| `tts.py` | Legacy | — |
+| `faq.py` | Legacy | — |
+| `usage.py` | Legacy | — |
+| `services.py` | Legacy | — |
+| `bot_sales.py` | Legacy | — |
+| `amocrm.py` | Legacy | — |
+| `audit.py` | Legacy | — |
+| `backup.py` | Legacy | — |
+| `monitor.py` | Legacy | — |
+| `stt.py` | Legacy | — |
+| `gsm.py` | Legacy | — |
+| `claude_code.py` | Legacy | — |
+| `legal.py` | Legacy | — |
+| `roles.py` | Частично (require_admin + cache) | — |
+| `auth.py` | Утилитарный (логин/сессии) | — |
+
+### Матрица прав chat.py
+
+| Эндпоинт | Уровень | Примечание |
+|----------|---------|------------|
+| `GET /sessions` | `view` | + `user_has_level(manage)` для видимости всех сессий |
+| `POST /sessions` | `edit` | + `user_has_level(manage)` для owner_id |
+| `POST /sessions/bulk-delete` | `manage` | |
+| `GET /sessions/{id}` | `view` | + `user_has_level(manage)` для чужих |
+| `PUT /sessions/{id}` | `edit` | через `_check_write_access` |
+| `DELETE /sessions/{id}` | `edit` | через `_check_session_owner_or_admin` |
+| `POST /messages` | `edit` | через `_check_write_access` |
+| `POST /stream` | `edit` | через `_check_write_access` |
+| `PUT /messages/{id}` | `edit` | через `_check_write_access` |
+| `DELETE /messages/{id}` | `edit` | через `_check_write_access` |
+| `POST /regenerate` | `edit` | через `_check_write_access` |
+| `POST /summarize` | `edit` | + `user_has_level(manage)` |
+| `GET /branches` | `view` | через `_get_branch_visible_ids` |
+| `POST /branches/switch` | `view` | через `_get_branch_visible_ids` |
+| `POST /branches/new` | `edit` | через `_check_write_access` |
+| `GET /shares` | `edit` | через `_check_session_owner_or_admin` |
+| `POST /shares` | `edit` | через `_check_session_owner_or_admin` |
+| `PUT /shares/{id}` | `edit` | через `_check_session_owner_or_admin` |
+| `DELETE /shares/{id}` | `edit` | через `_check_session_owner_or_admin` |
+| `POST /fork` | `edit` | + `user_has_level(manage)` |
+| `GET /shareable-users` | `view` | |
+
 ## Технические детали
 
 ### Backend
