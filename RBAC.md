@@ -255,6 +255,30 @@ Content-Type: application/json
 
 Уникальный индекс: `(role_id, module)` — один модуль на роль.
 
+### workspace_id на ресурсных таблицах
+
+13 ресурсных таблиц имеют колонку `workspace_id INTEGER NOT NULL DEFAULT 1` с FK на `workspaces.id` (миграция `0010`, PR #368):
+
+| Таблица | Композитный индекс |
+|---------|-------------------|
+| `chat_sessions` | `(workspace_id, owner_id)` |
+| `bot_instances` | `(workspace_id, owner_id)` |
+| `widget_instances` | `(workspace_id, owner_id)` |
+| `whatsapp_instances` | `(workspace_id, owner_id)` |
+| `cloud_llm_providers` | `(workspace_id, owner_id)` |
+| `tts_presets` | `(workspace_id, owner_id)` |
+| `knowledge_documents` | `(workspace_id, owner_id)` |
+| `knowledge_collections` | `(workspace_id, id)` |
+| `claude_code_sessions` | `(workspace_id, owner_id)` |
+| `faq_entries` | `(workspace_id, id)` |
+| `kanban_tasks` | `(workspace_id, id)` |
+| `kanban_projects` | `(workspace_id, id)` |
+| `amocrm_config` | `(workspace_id, id)` |
+
+Все существующие записи заполнены значением `workspace_id = 1` (default workspace). Фильтрация по `workspace_id` в WHERE-запросах — этап 6c.
+
+Bot-scoped таблицы (`telegram_sessions`, `bot_agent_prompts`, `bot_quiz_questions` и др.) **не** содержат `workspace_id` — они фильтруются через `bot_instances.workspace_id`.
+
 ## Статус миграции эндпоинтов
 
 Миграция роутеров с legacy `get_current_user` / `require_admin` на `require_permission()` + `user_has_level()`.
@@ -527,7 +551,7 @@ function isVisible(item: { module?: string; minLevel?: string; localOnly?: boole
 - **JWT**: `TokenPayload.workspace_id` (default 1), `User.workspace_id` — передаётся в `create_access_token()` и `create_session()`
 - **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_permission("users", "manage")`)
 - **Сидирование**: `_seed_system_roles()` + `_seed_default_workspace()` в `orchestrator.py` (идемпотентно, при старте)
-- **Миграции**: `20260222_0003_create_roles_permissions.py` (roles), `20260223_0005_add_workspaces.py` (workspaces, workspace_members, workspace_invites, user_sessions.workspace_id)
+- **Миграции**: `20260222_0003_create_roles_permissions.py` (roles), `20260223_0005_add_workspaces.py` (workspaces, workspace_members, workspace_invites, user_sessions.workspace_id), `20260223_0006_add_workspace_id_to_resources.py` (workspace_id на 13 ресурсных таблицах)
 
 ### Проверка прав
 
