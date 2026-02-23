@@ -228,7 +228,7 @@ Content-Type: application/json
 | `telegram.py` | Legacy | — |
 | `whatsapp.py` | Legacy | — |
 | `widget.py` | Legacy | — |
-| `llm.py` | Legacy | — |
+| `llm.py` (42 эндпоинта) | Мигрирован | #352 |
 | `tts.py` | Legacy | — |
 | `faq.py` | Legacy | — |
 | `usage.py` | Legacy | — |
@@ -270,6 +270,16 @@ Content-Type: application/json
 | `DELETE /shares/{id}` | `edit` | через `_check_session_owner_or_admin` |
 | `POST /fork` | `edit` | + `user_has_level(manage)` |
 | `GET /shareable-users` | `view` | |
+
+### Матрица прав llm.py
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 14 | GET prompt, model, history, backend, models, providers list/detail, personas, persona, params, prompt/{persona}, bridge/status, proxy/status, presets list/detail/current |
+| `edit` | 20 | POST prompt, model, history DELETE, backend POST, providers CRUD + test + set-default, persona POST, params POST, prompt/{persona} POST + reset, presets CRUD + activate, bridge start/stop |
+| `manage` | 8 | vLLM model GET/POST, proxy test/validate/test-multiple/reset/switch-next |
+
+Cloud providers используют `user_has_level(user, "llm", "manage")` для owner_id bypass — manage видит все провайдеры, остальные только свои.
 
 ## Технические детали
 
