@@ -10,12 +10,15 @@
 
 | Слой | Где живёт | Что контролирует |
 |------|-----------|-----------------|
-| **Legacy роли** | `users.role` (guest/user/web/admin) | Маппинг на RBAC-роль через `get_role_for_legacy()` |
+| **Workspaces** | `workspaces` + `workspace_members` таблицы | Привязка пользователя к workspace + роль в нём |
 | **RBAC роли** | `roles` + `role_permissions` таблицы | Модуль-уровень (16 модулей × 3 уровня) |
+| **JWT** | `workspace_id` в payload токена | Определяет workspace для текущей сессии |
 
-Legacy guard-функции (`require_admin`, `require_not_guest`, `verify_ownership`) **удалены** в PR #358. Все роутеры используют `require_permission()` + `user_has_level()`. Legacy роли сохраняются как поле `users.role` и автоматически маппятся на RBAC через:
+С PR #366 разрешение прав идёт через `workspace_members`: JWT содержит `workspace_id`, `MemberRoleCache` кеширует `(user_id, workspace_id) → role_name`, `PermissionsCache` кеширует `role_name → permissions`. Функция `get_role_for_legacy()` **удалена**.
 
-| Legacy роль | RBAC роль |
+Legacy роли (`users.role`) сохраняются для обратной совместимости. При первом запуске `_seed_default_workspace()` создаёт workspace id=1 и маппит всех существующих пользователей:
+
+| Legacy роль | RBAC роль в workspace |
 |-------------|-----------|
 | `admin` | admin |
 | `user` | operator |
@@ -193,6 +196,42 @@ Content-Type: application/json
 При обновлении `permissions` старые записи полностью заменяются новыми.
 
 ## БД-структура
+
+### Таблица `workspaces`
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| `id` | INTEGER PK | Автоинкремент (default workspace = 1) |
+| `name` | VARCHAR(200) | Название workspace |
+| `slug` | VARCHAR(100) UNIQUE | URL-slug |
+| `owner_id` | INTEGER FK → users.id | Владелец (nullable) |
+| `created_at` | DATETIME | Время создания |
+
+### Таблица `workspace_members`
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| `id` | INTEGER PK | Автоинкремент |
+| `workspace_id` | INTEGER FK → workspaces.id | Ссылка на workspace (CASCADE DELETE) |
+| `user_id` | INTEGER FK → users.id | Ссылка на пользователя (CASCADE DELETE) |
+| `role_name` | VARCHAR(50) FK → roles.name | RBAC-роль в workspace |
+| `joined_at` | DATETIME | Время добавления |
+
+Уникальный constraint: `(workspace_id, user_id)`. Индекс: `(user_id, workspace_id)`.
+
+### Таблица `workspace_invites`
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| `id` | INTEGER PK | Автоинкремент |
+| `workspace_id` | INTEGER FK → workspaces.id | Ссылка на workspace (CASCADE DELETE) |
+| `email` | VARCHAR(255) | Email приглашаемого (nullable) |
+| `invite_code` | VARCHAR(64) UNIQUE | Код приглашения |
+| `role_name` | VARCHAR(50) FK → roles.name | Роль при вступлении (default: viewer) |
+| `created_by` | INTEGER FK → users.id | Кто создал приглашение |
+| `expires_at` | DATETIME | Срок действия (nullable) |
+| `used_at` | DATETIME | Когда использовано |
+| `used_by` | INTEGER FK → users.id | Кто использовал |
 
 ### Таблица `roles`
 
@@ -390,7 +429,13 @@ WebSocket `/ws/claude-code` использует собственный `_ws_aut
 
 ### auth.py — инфраструктурный роутер
 
-Все 9 эндпоинтов сохраняют `get_current_user` (self-service: логин, профиль, сессии, пароль, права). Единственное изменение: inline-проверка в `DELETE /sessions/{jti}` — `user.role != "admin"` заменён на `user_has_level(user, "users", "manage")` для консистентности с RBAC. PR #357.
+9 эндпоинтов. С PR #366:
+- `POST /login` — передаёт `workspace_id=1` в `create_session()`
+- `GET /me` — возвращает `workspace_id` в ответе
+- `PUT /profile` — использует `require_permission("settings", "edit")` Depends
+- `POST /change-password` — использует `require_permission("settings", "edit")` Depends, передаёт `workspace_id` в новый токен
+- `DELETE /sessions/{jti}` — inline `level_gte(user.permissions.get("users", ""), "manage")`
+- Остальные (`GET /sessions`, `GET /permissions`, `GET /status`, `GET /profile`) — `get_current_user` без RBAC-gate
 
 ### Матрица прав roles (roles.py)
 
@@ -474,14 +519,15 @@ function isVisible(item: { module?: string; minLevel?: string; localOnly?: boole
 
 ### Backend
 
-- **Модели**: `Role`, `RolePermission` в `db/models.py`
-- **Репозиторий**: `RoleRepository` в `db/repositories/role.py`
-- **Менеджер**: `AsyncRoleManager` в `db/integration.py`
-- **Auth-хелперы**: `level_gte()`, `get_role_for_legacy()`, `get_user_permissions()`, `require_permission()`, `user_has_level()`, `invalidate_permissions_cache()` в `auth_manager.py`
-- **Кеш прав**: `PermissionsCache` в `auth_manager.py` — in-memory кеш role→permissions, избегает обращения к БД на каждый запрос
+- **Модели**: `Role`, `RolePermission`, `Workspace`, `WorkspaceMember`, `WorkspaceInvite` в `db/models.py`
+- **Репозитории**: `RoleRepository` в `db/repositories/role.py`, `WorkspaceRepository` в `db/repositories/workspace.py`
+- **Менеджеры**: `AsyncRoleManager`, `AsyncWorkspaceManager` в `db/integration.py`
+- **Auth-хелперы**: `level_gte()`, `get_user_permissions()`, `require_permission()`, `user_has_level()`, `invalidate_permissions_cache()` в `auth_manager.py`
+- **Кеши**: `PermissionsCache` (role_name → permissions), `MemberRoleCache` ((user_id, workspace_id) → role_name) в `auth_manager.py`
+- **JWT**: `TokenPayload.workspace_id` (default 1), `User.workspace_id` — передаётся в `create_access_token()` и `create_session()`
 - **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_permission("users", "manage")`)
-- **Сидирование**: `_seed_system_roles()` в `orchestrator.py` (идемпотентно, при старте)
-- **Миграция**: `alembic/versions/20260222_0003_create_roles_permissions.py`
+- **Сидирование**: `_seed_system_roles()` + `_seed_default_workspace()` в `orchestrator.py` (идемпотентно, при старте)
+- **Миграции**: `20260222_0003_create_roles_permissions.py` (roles), `20260223_0005_add_workspaces.py` (workspaces, workspace_members, workspace_invites, user_sessions.workspace_id)
 
 ### Проверка прав
 
@@ -510,22 +556,36 @@ async def update_item(id: int, user: User = Depends(require_permission("chat", "
         ...
 ```
 
-**Вариант 3 — ручной запрос.** `get_user_permissions(user)` — async-функция, использует кеш. Применяется в self-service роутерах (auth.py), где dependency — `get_current_user`, но нужна inline RBAC-проверка:
+**Вариант 3 — ручной запрос.** `get_user_permissions(user)` — async-функция, использует `MemberRoleCache` + `PermissionsCache`. Применяется в self-service роутерах (auth.py), где dependency — `get_current_user`, но нужна inline RBAC-проверка:
 
 ```python
-from auth_manager import get_current_user, get_user_permissions, user_has_level
+from auth_manager import get_current_user, get_user_permissions, level_gte
 
-@router.put("/profile")
-async def update_profile(user: User = Depends(get_current_user)):
+@router.delete("/sessions/{jti}")
+async def delete_session(jti: str, user: User = Depends(get_current_user)):
     user.permissions = await get_user_permissions(user)
-    if not user_has_level(user, "settings", "edit"):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    ...
+    if not level_gte(user.permissions.get("users", ""), "manage"):
+        # non-manage users can only revoke their own sessions
+        ...
 ```
 
-### Кеш прав
+### Разрешение прав (flow)
 
-`PermissionsCache` кеширует маппинг role_name → permissions dict в памяти. При изменении роли (update/delete через API) кеш автоматически инвалидируется вызовом `invalidate_permissions_cache()` из `roles.py`.
+```
+JWT (workspace_id) → MemberRoleCache.get(user_id, workspace_id)
+  → cache miss → async_workspace_manager.get_member_role_name(user_id, workspace_id)
+    → SELECT role_name FROM workspace_members WHERE user_id=? AND workspace_id=?
+  → role_name → PermissionsCache.get(role_name)
+    → cache miss → async_role_manager.get_by_name(role_name) → permissions dict
+```
+
+### Кеши
+
+| Кеш | Ключ → Значение | Инвалидация |
+|-----|-----------------|-------------|
+| `MemberRoleCache` | `(user_id, workspace_id) → role_name` | `invalidate_user(user_id)`, `invalidate_workspace(workspace_id)` |
+| `PermissionsCache` | `role_name → Dict[module, level]` | `invalidate_permissions_cache(role_name)` из `roles.py` |
+| `SessionCache` | `jti → user_id` | `remove(jti)`, `remove_all_for_user(user_id)` |
 
 ---
 
