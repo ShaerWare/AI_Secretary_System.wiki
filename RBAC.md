@@ -279,6 +279,49 @@ Content-Type: application/json
 
 Bot-scoped таблицы (`telegram_sessions`, `bot_agent_prompts`, `bot_quiz_questions` и др.) **не** содержат `workspace_id` — они фильтруются через `bot_instances.workspace_id`.
 
+### Внешние контакты — user_identities
+
+Контакты из Telegram, WhatsApp и виджетов автоматически становятся пользователями с привязанными `user_identities` (миграция `0011`, PR #370).
+
+**Как работает:**
+- При первом сообщении из канала вызывается `find_or_create(provider, provider_uid)` → создаётся пользователь с `username=NULL, password_hash=NULL, role=contact` и запись в `user_identities`
+- При повторных сообщениях — обновляется `last_seen` и `display_name`/`metadata`
+- Контактные пользователи **не могут** логиниться (`get_by_username` возвращает `None` для NULL username)
+
+**Точки интеграции:**
+
+| Канал | Где вызывается | provider | provider_uid |
+|-------|---------------|----------|-------------|
+| Telegram | `AsyncTelegramSessionManager.set_session()` в `db/integration.py` | `telegram` | chat_id |
+| WhatsApp | `handle_text_message()` в `whatsapp_bot/handlers/messages.py` | `whatsapp` | phone (E.164) |
+| Widget | `widget_create_session()` в `orchestrator.py` | `widget` | session_id |
+
+**Таблица `user_identities`:**
+
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| `id` | INTEGER PK | Автоинкремент |
+| `user_id` | INTEGER FK → users.id | Ссылка на пользователя (CASCADE DELETE) |
+| `provider` | VARCHAR(20) | `telegram` / `whatsapp` / `widget` |
+| `provider_uid` | VARCHAR(255) | ID пользователя в канале |
+| `display_name` | VARCHAR(200) | Отображаемое имя (nullable) |
+| `metadata_json` | TEXT | JSON с доп. данными (nullable) |
+| `created` | DATETIME | Время создания |
+| `last_seen` | DATETIME | Последняя активность |
+
+Уникальный constraint: `(provider, provider_uid)`. Индексы: `(user_id)`, `(provider, provider_uid)`.
+
+**Изменения в таблице `users`** (миграция `0011`):
+- `username` — стал nullable (contact-only users без логина)
+- `password_hash` — стал nullable
+- `email` — новая колонка (VARCHAR(255), nullable, unique)
+
+**Код:**
+- Модель: `UserIdentity` в `db/models.py`, связь `User.identities` (one-to-many)
+- Репозиторий: `UserIdentityRepository` в `db/repositories/user_identity.py`
+- Менеджер: `AsyncUserIdentityManager` в `db/integration.py` (синглтон `async_user_identity_manager`)
+- `VALID_ROLES` в `user.py`: `("guest", "web", "user", "admin", "contact")`
+
 ## Статус миграции эндпоинтов
 
 Миграция роутеров с legacy `get_current_user` / `require_admin` на `require_permission()` + `user_has_level()`.
@@ -551,7 +594,7 @@ function isVisible(item: { module?: string; minLevel?: string; localOnly?: boole
 - **JWT**: `TokenPayload.workspace_id` (default 1), `User.workspace_id` — передаётся в `create_access_token()` и `create_session()`
 - **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_permission("users", "manage")`)
 - **Сидирование**: `_seed_system_roles()` + `_seed_default_workspace()` в `orchestrator.py` (идемпотентно, при старте)
-- **Миграции**: `20260222_0003_create_roles_permissions.py` (roles), `20260223_0005_add_workspaces.py` (workspaces, workspace_members, workspace_invites, user_sessions.workspace_id), `20260223_0006_add_workspace_id_to_resources.py` (workspace_id на 13 ресурсных таблицах)
+- **Миграции**: `20260222_0003_create_roles_permissions.py` (roles), `20260223_0005_add_workspaces.py` (workspaces, workspace_members, workspace_invites, user_sessions.workspace_id), `20260223_0006_add_workspace_id_to_resources.py` (workspace_id на 13 ресурсных таблицах), `20260223_0007_add_user_identities.py` (user_identities, users.username/password_hash nullable, users.email)
 
 ### Проверка прав
 
