@@ -229,17 +229,17 @@ Content-Type: application/json
 | `whatsapp.py` (10 эндпоинтов) | Мигрирован | #353 |
 | `widget.py` (7 эндпоинтов) | Мигрирован | #353 |
 | `llm.py` (42 эндпоинта) | Мигрирован | #352 |
-| `tts.py` | Legacy | — |
+| `tts.py` (14 эндпоинтов) | Мигрирован | #356 |
 | `faq.py` (8 эндпоинтов) | Мигрирован | #355 |
 | `usage.py` | Legacy | — |
-| `services.py` | Legacy | — |
+| `services.py` (6 эндпоинтов) | Мигрирован | #356 |
 | `bot_sales.py` (43 эндпоинта) | Мигрирован | #354 |
 | `amocrm.py` (26 эндпоинтов) | Мигрирован | #354 |
 | `audit.py` | Legacy | — |
-| `backup.py` | Legacy | — |
-| `monitor.py` | Legacy | — |
-| `stt.py` | Legacy | — |
-| `gsm.py` | Legacy | — |
+| `backup.py` (8 эндпоинтов) | Мигрирован | #356 |
+| `monitor.py` (9 эндпоинтов) | Мигрирован | #356 |
+| `stt.py` (4 эндпоинта) | Мигрирован | #356 |
+| `gsm.py` (14 эндпоинтов) | Мигрирован | #356 |
 | `claude_code.py` | Legacy | — |
 | `legal.py` | Legacy | — |
 | `roles.py` | Частично (require_admin + cache) | — |
@@ -318,6 +318,31 @@ Cloud providers используют `user_has_level(user, "llm", "manage")` д�
 | `manage` | 3 | POST reload, POST reindex-embeddings, POST collections/{id}/reload |
 
 1 inline-проверка: `user_has_level(user, "wiki", "manage")` для owner_id при загрузке документа.
+
+### Матрица прав speech (tts.py + stt.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 10 | GET presets, cache, xtts/params, piper/params, presets/custom; POST test, POST stream (tts); GET status, models (stt) |
+| `edit` | 8 | POST preset, DELETE cache, POST xtts/params, POST piper/params, POST/PUT/DELETE presets/custom (tts); POST transcribe, POST test (stt) |
+
+1 inline-проверка: `user_has_level(user, "speech", "manage")` для owner_id при создании пользовательского пресета. WebSocket `/ws/stream` без авторизации — не мигрирован.
+
+### Матрица прав system (services.py + monitor.py + backup.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 12 | GET status (services); GET gpu, gpu/stream, health, metrics, errors, system, rate-limits, security (monitor); GET system-info, list, {filename}, {filename}/download (backup) |
+| `edit` | 2 | POST metrics/reset (monitor); POST {filename}/validate (backup) |
+| `manage` | 9 | POST {service}/start, {service}/stop, {service}/restart, start-all, stop-all (services); POST create, POST restore, DELETE {filename} (backup) |
+
+### Матрица прав gsm (gsm.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 7 | GET status, config, calls, calls/active, calls/{id}, sms, ports |
+| `edit` | 2 | POST initialize, PUT config |
+| `manage` | 5 | POST calls/answer, calls/hangup, calls/dial, sms, at |
 
 ## Технические детали
 

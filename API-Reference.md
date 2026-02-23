@@ -525,7 +525,7 @@ data: [DONE]\n\n
 | `require_permission(module, level)` | Проверяет уровень прав по модулю | Эндпоинт-уровень |
 | `user_has_level(user, module, level)` | Inline-проверка внутри эндпоинта | Дополнительная логика (owner/manage) |
 
-Мигрированные роутеры: **chat.py** (21 эндпоинт), **llm.py** (42 эндпоинта), **telegram.py** (23 эндпоинта), **whatsapp.py** (10 эндпоинтов), **widget.py** (7 эндпоинтов), **bot_sales.py** (43 эндпоинта), **amocrm.py** (26 эндпоинтов), **faq.py** (8 эндпоинтов), **wiki_rag.py** (15 эндпоинтов). Остальные используют legacy dependencies.
+Мигрированные роутеры: **chat.py** (21 эндпоинт), **llm.py** (42 эндпоинта), **telegram.py** (23 эндпоинта), **whatsapp.py** (10 эндпоинтов), **widget.py** (7 эндпоинтов), **bot_sales.py** (43 эндпоинта), **amocrm.py** (26 эндпоинтов), **faq.py** (8 эндпоинтов), **wiki_rag.py** (15 эндпоинтов), **stt.py** (4 эндпоинта), **services.py** (6 эндпоинтов), **monitor.py** (9 эндпоинтов), **backup.py** (8 эндпоинтов), **gsm.py** (14 эндпоинтов), **tts.py** (14 эндпоинтов). Остальные используют legacy dependencies.
 
 ### Legacy роли пользователей
 
@@ -570,14 +570,14 @@ Authorization: Bearer <token>
 Для пользователей без `manage`-уровня применяется фильтрация по `owner_id`:
 
 ```python
-# Мигрированные роутеры (chat, llm, channels, sales, faq, wiki):
+# Мигрированные роутеры (chat, llm, channels, sales, faq, wiki, speech, system, gsm):
 owner_id = None if user_has_level(user, "module", "manage") else user.id
 
 # Legacy роутеры (остальные):
 owner_id = None if user.role == "admin" else user.id
 ```
 
-Ресурсы с `owner_id`: ChatSession, BotInstance, WidgetInstance, CloudLLMProvider, TTSPreset
+Ресурсы с `owner_id`: ChatSession, BotInstance, WidgetInstance, CloudLLMProvider, TTSCustomPreset
 
 ### Совместный доступ к чатам
 
