@@ -285,9 +285,18 @@ POST /admin/telegram/instances/{id}/start
 
 ## RBAC
 
-- **Admin** — видит и управляет всеми ботами
-- **User/Web** — только свои боты (`owner_id`)
-- **Guest** — только чтение
+Все эндпоинты защищены через `require_permission("channels", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+
+| Уровень | Эндпоинты |
+|---------|-----------|
+| `view` | GET config, status, sessions, instances list/detail/status/sessions/logs, yoomoney auth-url/status |
+| `edit` | POST/PUT/DELETE config, instances CRUD, start/stop/restart, clear sessions, yoomoney disconnect |
+
+Изоляция по `owner_id`: `manage`-уровень видит все инстансы, остальные — только свои.
+
+5 внутренних эндпоинтов без авторизации: POST sessions (bot→orchestrator), POST/GET payments, GET payments/stats, GET yoomoney/callback.
+
+Подробнее: [[RBAC]]
 
 ---
 

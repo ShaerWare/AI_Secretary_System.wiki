@@ -225,9 +225,9 @@ Content-Type: application/json
 | `chat.py` (21 эндпоинт) | Мигрирован | #351 |
 | `kanban.py` | Legacy | — |
 | `wiki_rag.py` | Legacy | — |
-| `telegram.py` | Legacy | — |
-| `whatsapp.py` | Legacy | — |
-| `widget.py` | Legacy | — |
+| `telegram.py` (23 эндпоинта) | Мигрирован | #353 |
+| `whatsapp.py` (10 эндпоинтов) | Мигрирован | #353 |
+| `widget.py` (7 эндпоинтов) | Мигрирован | #353 |
 | `llm.py` (42 эндпоинта) | Мигрирован | #352 |
 | `tts.py` | Legacy | — |
 | `faq.py` | Legacy | — |
@@ -280,6 +280,17 @@ Content-Type: application/json
 | `manage` | 8 | vLLM model GET/POST, proxy test/validate/test-multiple/reset/switch-next |
 
 Cloud providers используют `user_has_level(user, "llm", "manage")` для owner_id bypass — manage видит все провайдеры, остальные только свои.
+
+### Матрица прав channels (telegram.py + whatsapp.py + widget.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 16 | GET config, status, sessions, instances list/detail/status/sessions/logs, yoomoney auth-url/status |
+| `edit` | 24 | POST/PUT/DELETE config, instances CRUD, start/stop/restart, clear sessions, yoomoney disconnect |
+
+5 внутренних эндпоинтов в telegram.py без авторизации (bot session registration, payment logging, payment queries, YooMoney OAuth callback) — не мигрированы, остаются публичными.
+
+Все три роутера используют `user_has_level(user, "channels", "manage")` для owner_id bypass — manage видит все инстансы, остальные только свои.
 
 ## Технические детали
 

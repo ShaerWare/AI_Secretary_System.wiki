@@ -248,9 +248,16 @@ Incoming webhook → Signature verification (X-Hub-Signature-256)
 
 ## RBAC
 
-- **Admin** — видит и управляет всеми ботами
-- **User/Web** — только свои боты (`owner_id`)
-- **Guest** — только чтение
+Все эндпоинты защищены через `require_permission("channels", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+
+| Уровень | Эндпоинты |
+|---------|-----------|
+| `view` | GET instances list/detail/status/logs |
+| `edit` | POST/PUT/DELETE instances CRUD, start/stop/restart |
+
+Изоляция по `owner_id`: `manage`-уровень видит все инстансы, остальные — только свои.
+
+Подробнее: [[RBAC]]
 
 ## Миграция
 

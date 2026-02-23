@@ -228,9 +228,16 @@ window.aiChat = {
 
 ## RBAC
 
-- **Admin** — видит и управляет всеми виджетами
-- **User/Web** — только свои виджеты (`owner_id`)
-- **Guest** — только чтение
+Все эндпоинты защищены через `require_permission("channels", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+
+| Уровень | Эндпоинты |
+|---------|-----------|
+| `view` | GET config, instances list/detail |
+| `edit` | POST/PUT/DELETE config, instances CRUD |
+
+Изоляция по `owner_id`: `manage`-уровень видит все виджеты, остальные — только свои.
+
+Подробнее: [[RBAC]]
 
 ## Безопасность
 
