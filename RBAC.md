@@ -400,6 +400,76 @@ WebSocket `/ws/claude-code` использует собственный `_ws_aut
 
 Все 5 эндпоинтов используют `users:manage`. Управление ролями — административная функция, доступная owner и admin.
 
+## Frontend
+
+Фронтенд использует данные из `GET /admin/auth/permissions` для всех проверок доступа. Захардкоженные ролевые проверки (`isAdmin`/`isGuest`/`isWeb`) заменены на permission-функции (#361).
+
+### Auth Store (`stores/auth.ts`)
+
+При логине и инициализации (восстановление из localStorage) фронтенд вызывает `fetchPermissions()` → `GET /admin/auth/permissions`. Результат хранится в `permissions: Record<string, string>`.
+
+**Permission-функции:**
+
+| Функция | Логика | Пример |
+|---------|--------|--------|
+| `hasModule(mod)` | `mod in permissions` | `hasModule('speech')` — есть ли доступ к TTS |
+| `canView(mod)` | уровень ≥ 1 (view) | `canView('audit')` |
+| `canEdit(mod)` | уровень ≥ 2 (edit) | `canEdit('kanban')` — может редактировать задачи |
+| `canManage(mod)` | уровень ≥ 3 (manage) | `canManage('system')` — может управлять сервисами |
+
+`isAdmin` сохранён как `computed(() => canManage('users'))` — для badge роли в App.vue.
+
+### Роутер (`router.ts`)
+
+Route meta использует `module` и `minLevel` вместо `minRole`/`excludeRoles`:
+
+```typescript
+{ path: '/services', meta: { module: 'system', minLevel: 'manage', localOnly: true } }
+{ path: '/llm', meta: { module: 'llm' } }  // minLevel по умолчанию = 'view'
+{ path: '/settings', meta: {} }              // без module-gate (self-service)
+```
+
+Navigation guard проверяет:
+1. `localOnly` + `isCloudMode` → redirect на `/chat`
+2. `module` → `permissions[module]` ≥ `minLevel` (по умолчанию `view`)
+
+### Навигация (`AccordionNav.vue`)
+
+Nav items используют `module`/`minLevel`/`localOnly` — фильтруются через `isVisible()`:
+
+```typescript
+function isVisible(item: { module?: string; minLevel?: string; localOnly?: boolean }): boolean {
+  if (item.localOnly && authStore.isCloudMode) return false
+  if (!item.module) return true
+  return (LVL[authStore.permissions[item.module]] ?? 0) >= (LVL[item.minLevel || 'view'] ?? 1)
+}
+```
+
+### Views — inline-проверки
+
+| Контекст | Permission-функция | Файлы |
+|----------|-------------------|-------|
+| Управление сервисами | `canManage('system')` | ServicesView |
+| Переключение LLM backend, vLLM модели | `canManage('llm')` | LlmView |
+| Удаление чужих сессий | `canManage('chat')` | ChatView |
+| Очистка датасета CRM | `canManage('sales')` | CrmView |
+| Управление проектами | `canManage('kanban')` | KanbanView, KanbanCardDetail |
+| Создание задач, sync | `canEdit('kanban')` | KanbanView |
+| Drag-n-drop, Gantt | `!canEdit('kanban')` (disabled) | KanbanView |
+| XTTS голоса, параметры | `canEdit('speech')` | TtsView |
+| TTS-вкладка в Fine-tune | `hasModule('speech')` | FinetuneView |
+| Профиль, смена пароля | `canEdit('settings')` | SettingsView |
+
+### Demo Mode
+
+`demo/auth.ts` предоставляет mock `GET /admin/auth/permissions`:
+
+| Demo роль | Маппинг |
+|-----------|---------|
+| `admin` | Все 16 модулей → `manage` |
+| `user`/`web` | 8 модулей `edit` + 3 `view` (без users, roles, billing, gsm, claude_code) |
+| `guest` | 7 модулей `view` (dashboard, chat, faq, audit, usage, kanban, sales) |
+
 ## Технические детали
 
 ### Backend

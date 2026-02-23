@@ -92,35 +92,41 @@ curl -s http://localhost:8002/admin/deployment-mode
 
 ### Frontend (админ-панель)
 
-**Скрытые вкладки в Cloud-режиме:**
+Cloud-фильтрация работает на двух уровнях:
 
-| Вкладка | Причина |
-|---------|---------|
-| Dashboard | GPU-спарклайны бессмысленны без GPU |
-| Services | vLLM start/stop недоступен |
-| TTS | Пресеты XTTS/Piper не нужны |
-| Monitoring | GPU/CPU-метрики нерелевантны |
-| Models | HuggingFace модели не загружаются |
-| Finetune | LoRA обучение требует GPU |
-| GSM | Аппаратный модем отсутствует |
+1. **Backend** (`GET /admin/auth/permissions`) — модули `speech`, `gsm`, `system` не включаются в ответ → фронтенд не получает прав на эти модули
+2. **Frontend** (`localOnly` meta) — маршруты и nav items с `localOnly: true` скрыты при `isCloudMode`
 
-При попытке прямого перехода по URL на скрытую вкладку — редирект на `/chat`.
+**Скрытые маршруты в Cloud-режиме** (через `localOnly`):
 
-## Deployment Mode vs Роли пользователей
+| Маршрут | Модуль | Причина |
+|---------|--------|---------|
+| Dashboard | `dashboard` | GPU-спарклайны бессмысленны без GPU |
+| Services | `system` | vLLM start/stop недоступен |
+| TTS | `speech` | Пресеты XTTS/Piper не нужны |
+| Monitoring | `system` | GPU/CPU-метрики нерелевантны |
+| Models | `system` | HuggingFace модели не загружаются |
+| GSM | `gsm` | Аппаратный модем отсутствует |
+
+При попытке прямого перехода по URL на скрытый маршрут — редирект на `/chat`.
+
+## Deployment Mode vs RBAC-права
 
 Это два **ортогональных** механизма:
 
-| Аспект | Deployment Mode | Роли (admin/user/web/guest) |
-|--------|----------------|----------------------------|
+| Аспект | Deployment Mode | RBAC (модули × уровни) |
+|--------|----------------|------------------------|
 | **Контролирует** | Что **существует** | Кто **может делать** |
 | **Уровень** | Инфраструктура | Авторизация |
-| **Где настраивается** | `.env` файл | БД пользователей |
-| **Влияет на** | Роутеры, сервисы, вкладки | Права доступа, видимость |
+| **Где настраивается** | `.env` файл | БД ролей (`roles` + `role_permissions`) |
+| **Влияет на** | Роутеры, сервисы, permissions API | Права доступа, видимость UI |
+
+Backend фильтрует `GET /admin/auth/permissions` по deployment mode — модули `speech`, `gsm`, `system` исключаются в Cloud-режиме. Frontend использует `localOnly` meta для маршрутов, привязанных к локальному оборудованию.
 
 Примеры:
-- `DEPLOYMENT_MODE=cloud` + роль `admin` — полный доступ к облачным функциям, но вкладок GPU нет
-- `DEPLOYMENT_MODE=full` + роль `web` — GPU-сервисы загружены, но `web`-пользователь их не видит
-- `DEPLOYMENT_MODE=cloud` + роль `guest` — только демо-чат и FAQ
+- `DEPLOYMENT_MODE=cloud` + роль `admin` — полный доступ к облачным функциям, но модулей GPU нет в permissions
+- `DEPLOYMENT_MODE=full` + роль `operator` — GPU-сервисы загружены, но у оператора только `view` на `system`
+- `DEPLOYMENT_MODE=cloud` + роль `viewer` — только демо-чат и FAQ
 
 ## API
 
