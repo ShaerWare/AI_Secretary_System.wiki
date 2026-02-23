@@ -91,6 +91,17 @@ FAQ (Frequently Asked Questions) позволяет настроить мгно�
 
 Кнопка "Перезагрузить" обновляет FAQ базу из БД без перезапуска сервиса.
 
+## RBAC
+
+Все эндпоинты защищены через `require_permission("faq", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+
+| Уровень | Эндпоинты |
+|---------|-----------|
+| `view` | GET list, POST test |
+| `edit` | POST create, PUT update, DELETE, POST reload, POST save |
+
+Подробнее: [[RBAC]]
+
 ---
 
 ← [[TTS]] | [[Finetune]] →

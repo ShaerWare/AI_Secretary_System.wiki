@@ -224,13 +224,13 @@ Content-Type: application/json
 |--------|--------|-----|
 | `chat.py` (21 эндпоинт) | Мигрирован | #351 |
 | `kanban.py` | Legacy | — |
-| `wiki_rag.py` | Legacy | — |
+| `wiki_rag.py` (15 эндпоинтов) | Мигрирован | #355 |
 | `telegram.py` (23 эндпоинта) | Мигрирован | #353 |
 | `whatsapp.py` (10 эндпоинтов) | Мигрирован | #353 |
 | `widget.py` (7 эндпоинтов) | Мигрирован | #353 |
 | `llm.py` (42 эндпоинта) | Мигрирован | #352 |
 | `tts.py` | Legacy | — |
-| `faq.py` | Legacy | — |
+| `faq.py` (8 эндпоинтов) | Мигрирован | #355 |
 | `usage.py` | Legacy | — |
 | `services.py` | Legacy | — |
 | `bot_sales.py` (43 эндпоинта) | Мигрирован | #354 |
@@ -301,6 +301,23 @@ Cloud providers используют `user_has_level(user, "llm", "manage")` д�
 | `manage` | 5 | POST config, auth-url, disconnect, refresh-token; DELETE dataset (amocrm — OAuth/инфраструктура) |
 
 2 внутренних эндпоинта в amocrm.py без авторизации (OAuth redirect callback, amoCRM webhook) — не мигрированы.
+
+### Матрица прав faq (faq.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 2 | GET list, POST test |
+| `edit` | 5 | POST create, PUT update, DELETE, POST reload, POST save |
+
+### Матрица прав wiki (wiki_rag.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `view` | 6 | GET collections, collection/{id}, stats, documents, document/{id}; POST search |
+| `edit` | 6 | POST/PUT/DELETE collections CRUD, POST upload, PUT/DELETE documents |
+| `manage` | 3 | POST reload, POST reindex-embeddings, POST collections/{id}/reload |
+
+1 inline-проверка: `user_has_level(user, "wiki", "manage")` для owner_id при загрузке документа.
 
 ## Технические детали
 
