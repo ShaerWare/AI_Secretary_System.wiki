@@ -508,24 +508,17 @@ data: [DONE]\n\n
 
 ## RBAC (контроль доступа)
 
-Система использует два параллельных слоя авторизации:
+Все роутеры мигрированы на RBAC. Legacy guard-функции (`require_admin`, `require_not_guest`, `verify_ownership`) удалены в PR #358.
 
-### Legacy dependencies (для немигрированных роутеров)
-
-| Dependency | Роли | Применение |
-|------------|------|------------|
-| `get_current_user` | Любой авторизованный | Read endpoints |
-| `require_not_guest` | user, web, admin | Write endpoints |
-| `require_admin` | admin | Sensitive operations |
-
-### RBAC permissions (для мигрированных роутеров)
+### RBAC permissions
 
 | Dependency | Описание | Применение |
 |------------|----------|------------|
-| `require_permission(module, level)` | Проверяет уровень прав по модулю | Эндпоинт-уровень |
+| `require_permission(module, level)` | Проверяет уровень прав по модулю | Эндпоинт-уровень (все роутеры) |
 | `user_has_level(user, module, level)` | Inline-проверка внутри эндпоинта | Дополнительная логика (owner/manage) |
+| `get_current_user` | Аутентификация без RBAC-проверки | Self-service (auth.py) |
 
-Мигрированные роутеры: **chat.py** (21), **llm.py** (42), **telegram.py** (23), **whatsapp.py** (10), **widget.py** (7), **bot_sales.py** (43), **amocrm.py** (26), **faq.py** (8), **wiki_rag.py** (15), **stt.py** (4), **services.py** (6), **monitor.py** (9), **backup.py** (8), **gsm.py** (14), **tts.py** (14), **kanban.py** (15), **audit.py** (4), **usage.py** (8), **claude_code.py** (4), **legal.py** (4). Инфраструктурные: **auth.py** (self-service, inline fix). Частично: **roles.py** (require_admin + cache).
+Мигрированные роутеры (20): **chat.py** (21), **llm.py** (42), **telegram.py** (23), **whatsapp.py** (10), **widget.py** (7), **bot_sales.py** (43), **amocrm.py** (26), **faq.py** (8), **wiki_rag.py** (15), **stt.py** (4), **services.py** (6), **monitor.py** (9), **backup.py** (8), **gsm.py** (14), **tts.py** (14), **kanban.py** (15), **audit.py** (4), **usage.py** (8), **claude_code.py** (4), **legal.py** (4), **roles.py** (5). Инфраструктурный: **auth.py** (self-service + inline RBAC checks).
 
 ### Legacy роли пользователей
 
@@ -570,11 +563,7 @@ Authorization: Bearer <token>
 Для пользователей без `manage`-уровня применяется фильтрация по `owner_id`:
 
 ```python
-# Мигрированные роутеры (chat, llm, channels, sales, faq, wiki, speech, system, gsm):
 owner_id = None if user_has_level(user, "module", "manage") else user.id
-
-# Legacy роутеры (остальные):
-owner_id = None if user.role == "admin" else user.id
 ```
 
 Ресурсы с `owner_id`: ChatSession, BotInstance, WidgetInstance, CloudLLMProvider, TTSCustomPreset

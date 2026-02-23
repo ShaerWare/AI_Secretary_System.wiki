@@ -6,14 +6,14 @@
 
 ## Архитектура
 
-### Два слоя доступа
+### Слои доступа
 
 | Слой | Где живёт | Что контролирует |
 |------|-----------|-----------------|
-| **Legacy роли** | `users.role` (guest/user/web/admin) | Эндпоинт-уровень (`require_admin`, `require_not_guest`) |
+| **Legacy роли** | `users.role` (guest/user/web/admin) | Маппинг на RBAC-роль через `get_role_for_legacy()` |
 | **RBAC роли** | `roles` + `role_permissions` таблицы | Модуль-уровень (16 модулей × 3 уровня) |
 
-Legacy роли продолжают работать. RBAC-роли — параллельный слой, который сопоставляется с legacy через маппинг:
+Legacy guard-функции (`require_admin`, `require_not_guest`, `verify_ownership`) **удалены** в PR #358. Все роутеры используют `require_permission()` + `user_has_level()`. Legacy роли сохраняются как поле `users.role` и автоматически маппятся на RBAC через:
 
 | Legacy роль | RBAC роль |
 |-------------|-----------|
@@ -242,8 +242,8 @@ Content-Type: application/json
 | `gsm.py` (14 эндпоинтов) | Мигрирован | #356 |
 | `claude_code.py` (4 эндпоинта) | Мигрирован | #357 |
 | `legal.py` (4 эндпоинта) | Мигрирован | #357 |
-| `auth.py` (9 эндпоинтов) | Утилитарный (self-service + inline fix) | #357 |
-| `roles.py` | Частично (require_admin + cache) | — |
+| `auth.py` (9 эндпоинтов) | Утилитарный (self-service + inline fixes) | #357, #358 |
+| `roles.py` (5 эндпоинтов) | Мигрирован | #358 |
 
 ### Матрица прав chat.py
 
@@ -392,6 +392,14 @@ WebSocket `/ws/claude-code` использует собственный `_ws_aut
 
 Все 9 эндпоинтов сохраняют `get_current_user` (self-service: логин, профиль, сессии, пароль, права). Единственное изменение: inline-проверка в `DELETE /sessions/{jti}` — `user.role != "admin"` заменён на `user_has_level(user, "users", "manage")` для консистентности с RBAC. PR #357.
 
+### Матрица прав roles (roles.py)
+
+| Уровень | Кол-во | Эндпоинты |
+|---------|--------|-----------|
+| `manage` | 5 | GET list, POST create, GET detail, PUT update, DELETE |
+
+Все 5 эндпоинтов используют `users:manage`. Управление ролями — административная функция, доступная owner и admin.
+
 ## Технические детали
 
 ### Backend
@@ -401,7 +409,7 @@ WebSocket `/ws/claude-code` использует собственный `_ws_aut
 - **Менеджер**: `AsyncRoleManager` в `db/integration.py`
 - **Auth-хелперы**: `level_gte()`, `get_role_for_legacy()`, `get_user_permissions()`, `require_permission()`, `user_has_level()`, `invalidate_permissions_cache()` в `auth_manager.py`
 - **Кеш прав**: `PermissionsCache` в `auth_manager.py` — in-memory кеш role→permissions, избегает обращения к БД на каждый запрос
-- **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_admin`)
+- **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_permission("users", "manage")`)
 - **Сидирование**: `_seed_system_roles()` в `orchestrator.py` (идемпотентно, при старте)
 - **Миграция**: `alembic/versions/20260222_0003_create_roles_permissions.py`
 
@@ -432,13 +440,16 @@ async def update_item(id: int, user: User = Depends(require_permission("chat", "
         ...
 ```
 
-**Вариант 3 — ручной запрос (legacy).** `get_user_permissions(user)` — async-функция, использует кеш:
+**Вариант 3 — ручной запрос.** `get_user_permissions(user)` — async-функция, использует кеш. Применяется в self-service роутерах (auth.py), где dependency — `get_current_user`, но нужна inline RBAC-проверка:
 
 ```python
-from auth_manager import get_user_permissions, level_gte
+from auth_manager import get_current_user, get_user_permissions, user_has_level
 
-permissions = await get_user_permissions(user)
-if level_gte(permissions.get("chat", ""), "edit"):
+@router.put("/profile")
+async def update_profile(user: User = Depends(get_current_user)):
+    user.permissions = await get_user_permissions(user)
+    if not user_has_level(user, "settings", "edit"):
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
     ...
 ```
 
