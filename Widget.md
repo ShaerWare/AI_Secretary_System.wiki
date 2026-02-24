@@ -235,7 +235,7 @@ window.aiChat = {
 | `view` | GET config, instances list/detail |
 | `edit` | POST/PUT/DELETE config, instances CRUD |
 
-Изоляция по `owner_id`: `manage`-уровень видит все виджеты, остальные — только свои.
+Двухуровневая изоляция: `owner_id` + `workspace_id` (из JWT). `manage`-уровень видит все виджеты workspace, остальные — только свои. Публичные эндпоинты (`widget.js`, `/widget/status`, `/widget/chat/session/{id}`) не фильтруются.
 
 Подробнее: [[RBAC]]
 

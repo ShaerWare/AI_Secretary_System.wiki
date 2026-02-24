@@ -292,9 +292,9 @@ POST /admin/telegram/instances/{id}/start
 | `view` | GET config, status, sessions, instances list/detail/status/sessions/logs, yoomoney auth-url/status |
 | `edit` | POST/PUT/DELETE config, instances CRUD, start/stop/restart, clear sessions, yoomoney disconnect |
 
-Изоляция по `owner_id`: `manage`-уровень видит все инстансы, остальные — только свои.
+Двухуровневая изоляция: `owner_id` + `workspace_id` (из JWT). `manage`-уровень видит все инстансы workspace, остальные — только свои. Action-эндпоинты (start/stop/restart/logs/sessions) проверяют workspace через gate-check.
 
-5 внутренних эндпоинтов без авторизации: POST sessions (bot→orchestrator), POST/GET payments, GET payments/stats, GET yoomoney/callback.
+5 внутренних эндпоинтов без авторизации: POST sessions (bot→orchestrator), POST/GET payments, GET payments/stats, GET yoomoney/callback. Системные методы (`get_auto_start_instances`, `get_instance_with_token`) также не фильтруются.
 
 Подробнее: [[RBAC]]
 
