@@ -275,7 +275,13 @@ Content-Type: application/json
 | `kanban_projects` | `(workspace_id, id)` |
 | `amocrm_config` | `(workspace_id, id)` |
 
-Все существующие записи заполнены значением `workspace_id = 1` (default workspace). Фильтрация по `workspace_id` в WHERE-запросах — этап 6c.
+Все существующие записи заполнены значением `workspace_id = 1` (default workspace). Фильтрация по `workspace_id` в WHERE-запросах — этап 6c (#365).
+
+**Прогресс 6c:**
+- [x] **6c-0**: Инфраструктура — `BaseRepository._apply_workspace_filter()`, `workspace_context()` (#376, PR #383)
+- [x] **6c-1**: **Chat** — первый модуль с workspace-фильтрацией, эталон для остальных (#377, PR #385)
+- [ ] **6c-2–6c-5**: Telegram/WhatsApp/Widget, LLM/TTS, Knowledge/FAQ, System/Kanban/Audit (#378–#381)
+- [ ] **6c-6**: Финализация — тесты, документация (#382)
 
 Bot-scoped таблицы (`telegram_sessions`, `bot_agent_prompts`, `bot_quiz_questions` и др.) **не** содержат `workspace_id` — они фильтруются через `bot_instances.workspace_id`.
 
