@@ -560,13 +560,24 @@ Authorization: Bearer <token>
 
 ### Изоляция данных
 
-Для пользователей без `manage`-уровня применяется фильтрация по `owner_id`:
+Двухуровневая фильтрация: **owner_id** (кто создал) + **workspace_id** (какому workspace принадлежит):
 
 ```python
-owner_id = None if user_has_level(user, "module", "manage") else user.id
+from auth_manager import workspace_context
+
+owner_id, workspace_id = workspace_context(user, "chat")
+# owner_id = None для manage-level (видит все ресурсы workspace)
+# workspace_id = всегда из JWT (user.workspace_id)
+sessions = await manager.list_sessions(owner_id=owner_id, workspace_id=workspace_id)
 ```
 
-Ресурсы с `owner_id`: ChatSession, BotInstance, WidgetInstance, CloudLLMProvider, TTSCustomPreset
+Ресурсы с `owner_id` + `workspace_id`: ChatSession, BotInstance, WidgetInstance, WhatsAppInstance, CloudLLMProvider, TTSPreset, KnowledgeDocument, ClaudeCodeSession и др. (13 таблиц).
+
+### Workspaces
+
+Workspace — контейнер всех ресурсов. Default workspace (id=1) создаётся автоматически. JWT содержит `workspace_id`. Репозитории фильтруют через `BaseRepository._apply_workspace_filter()`.
+
+> **Статус:** workspace_id колонки добавлены на 13 таблиц, инфраструктура фильтрации готова. Workspace-aware запросы внедряются поэтапно (#365).
 
 ### Совместный доступ к чатам
 

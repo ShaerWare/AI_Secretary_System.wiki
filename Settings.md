@@ -168,7 +168,18 @@ python scripts/manage_users.py enable <user>                 # Активиро�
 python scripts/manage_users.py delete <user>                 # Удалить
 ```
 
-Роли: `admin`, `user`, `web`, `guest`. Подробнее о ролях: [[API-Reference]].
+### Роли и RBAC
+
+Legacy роли при создании пользователя автоматически маппятся на RBAC-роли через `workspace_members`:
+
+| Legacy роль | RBAC роль | Доступ |
+|-------------|-----------|--------|
+| `admin` | **admin** | Все 16 модулей — `manage` |
+| `user` | **operator** | 8 модулей `edit` + 3 `view` |
+| `web` | **operator** | Аналогично `user` |
+| `guest` | **viewer** | 7 модулей `view` (только чтение) |
+
+Уровни доступа: `view` (чтение) → `edit` (изменение) → `manage` (полный доступ).
 
 Система также поддерживает **динамические RBAC роли** с матрицей прав (16 модулей × 3 уровня). Подробнее: [[RBAC]].
 
