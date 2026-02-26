@@ -35,7 +35,6 @@
 
 ### Система
 * [[Settings]]
-* [[RBAC]]
 * [[Backup]]
 * [[Wiki-RAG]]
 * [[Deployment-Profiles]]
@@ -44,6 +43,10 @@
 * [[Cloud-LLM-Providers]]
 * [[Claude-Code]]
 * [[VLESS-Proxy]]
+
+### Безопасность
+* [[Data-Privacy]]
+* [[RBAC]]
 
 ### Справка
 * [[Installation]]
