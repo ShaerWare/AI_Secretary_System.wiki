@@ -43,9 +43,10 @@ Claude Code Web UI — это браузерный интерфейс к Claude 
 
 | Действие | Поля | Описание |
 |----------|------|----------|
-| `start` | `prompt`, `cwd?`, `context_files?` | Новая сессия. Создаёт запись в БД, запускает CLI |
+| `start` | `prompt`, `cwd?`, `context_files?`, `chat_session_id?`, `kanban_task_id?` | Новая сессия. Создаёт запись в БД, запускает CLI |
 | `message` | `prompt`, `session_id?`, `cli_session_id?` | Продолжение сессии (resume). Требует `session_id` или `cli_session_id` |
 | `abort` | — | Принудительное завершение процесса (`kill`) |
+| `save_transcript` | `session_id`, `transcript` | Сохранить транскрипт сессии (JSON-строка массива сообщений) |
 
 **Контекстные файлы** (`context_files`) — массив объектов `{name, content}`. Записываются во временную директорию, путь передаётся в CLI через `--add-dir`. Содержимое файлов добавляется в начало промпта.
 
@@ -113,6 +114,18 @@ Orchestrator транслирует NDJSON-события CLI в WebSocket-со�
 
 Метаданные обновляются по мере работы: `cli_session_id` (для resume), `model`, `total_turns`.
 
+### Привязки
+
+Сессии могут быть связаны с:
+- **Чат-сессией** (`chat_session_id` → `chat_sessions.id`) — CC-сессия отображается под родительским чатом в сайдбаре
+- **Канбан-задачей** (`kanban_task_id` → `kanban_tasks.id`) — CC-сессия отображается в карточке задачи на канбан-доске
+
+Привязки задаются при создании через `start` WS-команду или через `PATCH /sessions/{id}`.
+
+### Транскрипт
+
+После каждого завершения (done/error/aborted) фронтенд автоматически сохраняет массив сообщений в `events_json` через WS-действие `save_transcript`. При загрузке ранее сохранённой сессии транскрипт восстанавливается из `events_json`.
+
 ### Возобновление (Resume)
 
 Действие `message` с `cli_session_id` запускает CLI с флагом `--resume {session_id}`, продолжая диалог с того же места.
@@ -140,6 +153,8 @@ Orchestrator транслирует NDJSON-события CLI в WebSocket-со�
 | `error` | `string?` | Текст ошибки |
 | `workingDir` | `string` | Рабочая директория CLI |
 | `pendingContextFiles` | `CcContextFile[]` | Файлы для первого запроса |
+| `chatSessionId` | `string?` | ID родительского чата (для привязки) |
+| `kanbanTaskId` | `number?` | ID канбан-задачи (для привязки) |
 
 **Функции:**
 
@@ -149,8 +164,26 @@ Orchestrator транслирует NDJSON-события CLI в WebSocket-со�
 | `newSession()` | Начать новую сессию (abort текущий процесс, сбросить состояние) |
 | `connect()` | Открыть WebSocket соединение |
 | `disconnect()` | Закрыть WebSocket соединение |
-| `sendMessage(prompt)` | Отправить промпт. Первый вызов — `start` (с cwd и файлами), последующие — `message` (resume) |
+| `sendMessage(prompt)` | Отправить промпт. Первый вызов — `start` (с cwd, файлами, привязками), последующие — `message` (resume) |
+| `loadSession(id)` | Загрузить сохранённую сессию — восстановить транскрипт, активировать CC-режим |
 | `abort()` | Прервать текущий процесс |
+
+### Сайдбар (история сессий)
+
+CC-сессии отображаются в боковой панели чата:
+
+- **Привязанные к чату** — под каждым чатом отображаются связанные CC-сессии (зелёный шрифт, иконка Terminal, отступ)
+- **Отдельные** — CC-сессии без родительского чата группируются вверху в секции «Claude Code»
+- **Клик** по сессии загружает транскрипт и активирует CC-режим
+
+Данные обновляются при монтировании компонента и после каждого завершения обработки.
+
+### Привязка к канбан-задаче
+
+В тулбаре CC-режима доступна кнопка ListChecks для привязки сессии к задаче канбан-доски. При привязке:
+- `kanbanTaskId` сохраняется в состояние composable
+- Если сессия уже существует в БД — отправляется `PATCH` для обновления
+- В карточке задачи (`KanbanCardDetail.vue`) отображается список связанных CC-сессий
 
 ### Демо-режим
 
@@ -180,10 +213,14 @@ Orchestrator транслирует NDJSON-события CLI в WebSocket-со�
 
 | Endpoint | Метод | Описание |
 |----------|-------|----------|
-| `/admin/claude-code/sessions` | `GET` | Список сессий текущего пользователя |
-| `/admin/claude-code/sessions/{id}` | `GET` | Детали конкретной сессии |
+| `/admin/claude-code/sessions` | `GET` | Список сессий текущего пользователя (без транскрипта) |
+| `/admin/claude-code/sessions/by-chat/{chatSessionId}` | `GET` | CC-сессии, привязанные к чат-сессии |
+| `/admin/claude-code/sessions/{id}` | `GET` | Детали конкретной сессии (без транскрипта) |
+| `/admin/claude-code/sessions/{id}/transcript` | `GET` | Полная сессия с транскриптом (`events_json`) |
+| `/admin/claude-code/sessions/{id}` | `PATCH` | Обновить `title`, `kanban_task_id`, `chat_session_id` |
 | `/admin/claude-code/sessions/{id}` | `DELETE` | Удалить сессию |
 | `/admin/claude-code/directories` | `GET` | Список разрешённых рабочих директорий и директория по умолчанию |
+| `/admin/kanban/tasks/{id}/cc-sessions` | `GET` | CC-сессии, привязанные к канбан-задаче |
 
 ### Формат ответов
 
