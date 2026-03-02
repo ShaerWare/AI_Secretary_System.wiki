@@ -61,23 +61,73 @@ await self._db.execute("PRAGMA synchronous=NORMAL")
   - Sales (Telegram/WhatsApp): `SalesDatabase.close()` в соответствующих `sales/database.py`
 - **Бэкапы безопасны**: `BackupService` автоматически вызывает WAL checkpoint перед копированием каждого `.db`-файла и включает `-wal`/`-shm` сайдкары как safety net (см. [[Backup]])
 
+## SQLITE_BUSY retry
+
+SQLite WAL-режим с `busy_timeout=5000` обрабатывает большинство конкурентных записей автоматически. Если 5 секунд ожидания исчерпаны (высокая нагрузка), `OperationalError("database is locked")` обрабатывается декоратором `@retry_on_busy()`:
+
+| Параметр | Значение |
+|----------|----------|
+| Модуль | `db/retry.py` |
+| Макс. попыток | 3 (+ первая) |
+| Задержка | Экспоненциальная: 0.1s → 0.2s → 0.4s |
+| Логирование | WARNING на каждый retry, ERROR при исчерпании |
+| Метрика | `busy_retry_count` в `/health` |
+
+Декоратор применён ко **всем 16 write-методам** в `db/integration.py`:
+
+- `AsyncChatManager` — 10 методов (create/update/delete session, add/edit/delete message, branch, switch)
+- `AsyncTelegramSessionManager.set_session`
+- `AsyncAuditLogger.log`
+- `AsyncPaymentManager.log_payment`
+- `AsyncUserSessionManager` — 3 метода (create, revoke, cleanup)
+
+Каждый менеджер-метод = полная транзакция (`async with AsyncSessionLocal(): ... commit()`), поэтому retry автоматически получает свежую сессию.
+
 ## Health Check
 
-Эндпоинт `GET /health` возвращает информацию о БД, включая PRAGMA-конфигурацию:
+Эндпоинт `GET /health` возвращает расширенную информацию о БД. Запрос обёрнут в `asyncio.wait_for(timeout=5s)` — при залоченной БД вернёт `{"status": "timeout"}` вместо зависания.
 
 ```json
 {
   "database": {
-    "status": "ok",
-    "path": "/app/data/secretary.db",
-    "size_mb": 2.45,
-    "journal_mode": "wal",
-    "foreign_keys_enabled": true
+    "sqlite": {
+      "status": "ok",
+      "path": "/app/data/secretary.db",
+      "size_bytes": 3489792,
+      "size_mb": 3.33,
+      "wal_size_bytes": 0,
+      "integrity": true,
+      "pragma": {
+        "journal_mode": "wal",
+        "foreign_keys": true,
+        "busy_timeout": 5000
+      },
+      "busy_retry_count": 0
+    }
   }
 }
 ```
 
-Если `journal_mode` не `"wal"` или `foreign_keys_enabled` не `true` — это признак проблемы с инициализацией.
+| Поле | Описание |
+|------|----------|
+| `integrity` | `PRAGMA integrity_check(1)` — быстрая проверка (только первая ошибка) |
+| `wal_size_bytes` | Размер WAL-файла (0 = данные перенесены в основной файл) |
+| `pragma` | Текущие PRAGMA (если не совпадают с ожидаемыми — проблема инициализации) |
+| `busy_retry_count` | Кумулятивное число SQLITE_BUSY retries с момента старта |
+
+## Обслуживание
+
+### Периодический VACUUM
+
+SQLite не возвращает место на диск после удалений. `VACUUM` пересобирает файл БД, освобождая неиспользуемое пространство.
+
+- **Расписание**: background task в `orchestrator.py` — первый запуск через 24 часа, затем каждые 7 дней
+- **Реализация**: `db/database.py:run_vacuum()` через `AUTOCOMMIT` isolation (VACUUM нельзя выполнять в транзакции)
+- **Лог**: `"Database VACUUM completed in X.Xms"`
+
+### Graceful Shutdown
+
+`close_db()` выполняет `PRAGMA wal_checkpoint(TRUNCATE)` перед `engine.dispose()` — все данные из WAL переносятся в основной файл, WAL обнуляется.
 
 ## Unit of Work (транзакции)
 
@@ -146,24 +196,26 @@ async with AsyncSessionLocal() as session:
 
 ## Миграции
 
-Две системы миграций:
+Три системы миграций:
 
-| Система | Использование |
-|---------|---------------|
-| **Alembic** (предпочтительно) | `alembic upgrade head` — новые миграции |
-| **Legacy скрипты** | `python scripts/migrate_*.py` — старые миграции |
+| Система | Когда использовать |
+|---------|-------------------|
+| **Alembic** (предпочтительно) | Schema changes: `ALTER TABLE`, новые таблицы, индексы |
+| **`scripts/migrate_*.py`** | Data migrations: бэкфиллы, переносы данных, ренейм значений |
+| **`Base.metadata.create_all`** | Автоматически при старте — создаёт отсутствующие таблицы (не изменяет существующие) |
 
-Новые таблицы создаются автоматически через `Base.metadata.create_all` при старте. **Изменения схемы существующих таблиц** требуют миграционных скриптов.
+> **Важно:** Новые data migration скрипты **обязаны** использовать шаблон `scripts/_migration_template.py` — он обеспечивает `BEGIN IMMEDIATE` / `ROLLBACK` при ошибке (нет частичных миграций). Миграции запускать только при остановленном приложении.
 
 ```bash
-# Применить все миграции
+# Alembic (schema changes)
 alembic upgrade head
-
-# Создать новую миграцию из изменений моделей
 alembic revision --autogenerate -m "description"
-
-# Посмотреть историю миграций
 alembic history
+
+# Data migrations (из шаблона)
+cp scripts/_migration_template.py scripts/migrate_<name>.py
+# Отредактировать migrate(), затем:
+python scripts/migrate_<name>.py   # транзакция, откат при ошибке
 ```
 
 ## Диагностика
@@ -212,11 +264,23 @@ sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
 
 ## Тесты
 
-34 теста в `tests/unit/`:
+41 тест в `tests/unit/`:
 
 ```bash
 pytest tests/unit/ -v -o asyncio_mode=auto
 ```
+
+### SQLITE_BUSY retry тесты (`test_retry_on_busy.py`)
+
+| Тест | Что проверяет |
+|------|---------------|
+| `test_succeeds_on_first_try` | Нет retry при отсутствии ошибки |
+| `test_retries_on_locked` | Fail 2× → success, счётчик +2 |
+| `test_exhausted_reraises` | Все retry исчерпаны → оригинальное исключение |
+| `test_non_busy_error_not_retried` | Другие OperationalError не ретраятся |
+| `test_get_busy_retry_count` | Getter счётчика работает |
+| `test_void_return` | Декоратор работает с None-returning функциями |
+| `test_passes_args_and_kwargs` | Аргументы пробрасываются корректно |
 
 ### Unit of Work тесты (`test_unit_of_work.py`)
 
