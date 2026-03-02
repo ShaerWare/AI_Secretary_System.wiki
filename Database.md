@@ -79,6 +79,71 @@ await self._db.execute("PRAGMA synchronous=NORMAL")
 
 Если `journal_mode` не `"wal"` или `foreign_keys_enabled` не `true` — это признак проблемы с инициализацией.
 
+## Unit of Work (транзакции)
+
+Основная БД использует паттерн **Unit of Work**: репозитории **только** делают `flush()` (отправляют SQL в БД без коммита), а **коммит** выполняет вызывающий код — менеджер (`db/integration.py`), роутер или сервис.
+
+```
+┌──────────────────────────────────────────┐
+│ Caller (manager / router / service)      │
+│  async with AsyncSessionLocal() as s:    │
+│      repo = SomeRepo(s)                  │
+│      await repo.create(entity)  # flush  │
+│      await repo.update(other)   # flush  │
+│      await session.commit()     # ← ✅   │
+└──────────────────────────────────────────┘
+```
+
+### Зачем?
+
+- **Атомарность**: несколько операций коммитятся как одна транзакция — либо все, либо ни одна
+- **Консистентность**: данные не попадают в БД частично при ошибке между операциями
+- **Контроль**: вызывающий код решает, когда фиксировать изменения
+
+### Правила
+
+| Слой | `flush()` | `commit()` | `rollback()` |
+|------|-----------|------------|---------------|
+| **Репозитории** (`db/repositories/`) | Да | Нет | Нет |
+| **BaseRepository** (`create`, `update`, `delete`) | Да (автоматически) | Нет | Нет |
+| **Менеджеры** (`db/integration.py`) | Нет | Да (после всех операций) | Нет (обрабатывается session context) |
+| **Роутеры** (`app/routers/`) | Нет | Да (write-блоки с `AsyncSessionLocal`) | Нет |
+| **`get_async_session()`** (FastAPI DI) | Нет | Да (автоматически при успехе) | Да (при исключении) |
+| **`get_session_context()`** | Нет | Да (автоматически при успехе) | Да (при исключении) |
+
+### Пример
+
+```python
+# db/repositories/user.py — только flush
+async def create(self, entity):
+    self.session.add(entity)
+    await self.session.flush()  # SQL INSERT, но не зафиксирован
+    return entity
+
+# db/integration.py — коммит в менеджере
+async def create_user(self, ...):
+    async with AsyncSessionLocal() as session:
+        repo = UserRepository(session)
+        user = await repo.create(User(...))
+        await session.commit()  # ← фиксация транзакции
+        return user.to_dict()
+```
+
+### Антипаттерны
+
+```python
+# ❌ НЕЛЬЗЯ: коммит в репозитории
+async def create(self, entity):
+    self.session.add(entity)
+    await self.session.commit()  # нарушает Unit of Work
+
+# ❌ НЕЛЬЗЯ: забыть коммит в роутере
+async with AsyncSessionLocal() as session:
+    repo = SomeRepo(session)
+    await repo.create(entity)
+    # нет commit → данные потеряются!
+```
+
 ## Миграции
 
 Две системы миграций:
@@ -147,11 +212,20 @@ sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
 
 ## Тесты
 
-24 теста в `tests/unit/`:
+28 тестов в `tests/unit/`:
 
 ```bash
 pytest tests/unit/ -v -o asyncio_mode=auto
 ```
+
+### Unit of Work тесты (`test_unit_of_work.py`)
+
+| Тест | Что проверяет |
+|------|---------------|
+| `test_repo_does_not_commit` | Repo flush без commit → rollback теряет данные |
+| `test_repo_flush_visible_in_session` | Flush делает данные видимыми в пределах сессии |
+| `test_commit_persists_data` | Commit сохраняет данные после закрытия сессии |
+| `test_multi_op_atomicity` | Несколько операций коммитятся/откатываются атомарно |
 
 ### PRAGMA тесты (`test_sqlite_pragmas.py`)
 
