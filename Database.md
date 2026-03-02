@@ -212,7 +212,7 @@ sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
 
 ## Тесты
 
-28 тестов в `tests/unit/`:
+34 теста в `tests/unit/`:
 
 ```bash
 pytest tests/unit/ -v -o asyncio_mode=auto
@@ -226,6 +226,12 @@ pytest tests/unit/ -v -o asyncio_mode=auto
 | `test_repo_flush_visible_in_session` | Flush делает данные видимыми в пределах сессии |
 | `test_commit_persists_data` | Commit сохраняет данные после закрытия сессии |
 | `test_multi_op_atomicity` | Несколько операций коммитятся/откатываются атомарно |
+| `test_repo_delete_does_not_commit` | Rollback отменяет удаление через repo |
+| `test_get_async_session_commits_on_success` | `get_async_session()` авто-коммитит при успехе |
+| `test_get_async_session_rollbacks_on_exception` | `get_async_session()` авто-откатывает при ошибке |
+| `test_get_session_context_commits` | `get_session_context()` авто-коммитит при успехе |
+| `test_get_session_context_rollbacks` | `get_session_context()` авто-откатывает при ошибке |
+| `test_base_repo_update_flush_with_autoflush_false` | `update()` делает flush при `autoflush=False` |
 
 ### PRAGMA тесты (`test_sqlite_pragmas.py`)
 
