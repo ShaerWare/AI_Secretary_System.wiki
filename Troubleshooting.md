@@ -255,6 +255,42 @@ docker compose restart orchestrator
 
 Теперь все запросы к amoCRM будут идти через хост-прокси с доступом к VPN.
 
+## Бэкапы
+
+### Данные потеряны после восстановления из бэкапа
+
+**Симптомы:**
+- После restore отсутствуют данные, которые были в системе до бэкапа
+- Sales DB пустая после restore
+
+**Причины и решения:**
+
+| Причина | Решение |
+|---------|---------|
+| Бэкап создан старой версией (v1.0) без WAL checkpoint | Пересоздайте бэкап текущей версией (v1.1) |
+| Sales DBs не были включены в бэкап | Проверьте `manifest.json` — должны быть `data/sales*.db` |
+| Stale WAL файлы после restore | Система автоматически удаляет stale WAL/SHM (v1.1+) |
+
+**Проверка содержимого бэкапа:**
+```bash
+# Список файлов в ZIP
+unzip -l backups/backup_20260302_120000.zip
+
+# Проверка manifest
+unzip -p backups/backup_20260302_120000.zip manifest.json | python3 -m json.tool
+```
+
+### Sales DB не попадает в бэкап
+
+**Причина:** Sales DB находится вне `data/` (legacy-путь `sales.db` в корне проекта)
+
+**Решение:** Обновите систему до v1.1 — бот автоматически мигрирует `sales.db` → `data/sales.db` при старте. Либо вручную:
+```bash
+mv sales.db data/sales.db
+mv sales.db-wal data/sales.db-wal 2>/dev/null
+mv sales.db-shm data/sales.db-shm 2>/dev/null
+```
+
 ## Общие проблемы
 
 ### Vosk модель не найдена

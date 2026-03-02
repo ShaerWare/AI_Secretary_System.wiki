@@ -5,8 +5,10 @@
 | База данных | Путь | Назначение |
 |-------------|------|------------|
 | **Основная** | `data/secretary.db` | Пользователи, сессии, чаты, боты, виджеты, CRM, канбан и т.д. |
-| **Telegram Sales** | `data/sales_{bot_id}.db` | Воронка продаж Telegram-бота (пользователи, события, discovery, платежи) |
-| **WhatsApp Sales** | `data/wa_sales_{instance_id}.db` | Воронка продаж WhatsApp-бота (пользователи, события, discovery) |
+| **Telegram Sales** | `data/sales.db` (single) / `data/sales_{bot_id}.db` (multi) | Воронка продаж Telegram-бота (пользователи, события, discovery, платежи) |
+| **WhatsApp Sales** | `data/wa_sales.db` (single) / `data/wa_sales_{instance_id}.db` (multi) | Воронка продаж WhatsApp-бота (пользователи, события, discovery) |
+
+> **Миграция legacy-путей:** До v1.1 Telegram sales DB по умолчанию создавалась в корне проекта (`sales.db`). Теперь все БД хранятся в `data/`. При старте бота старый файл автоматически мигрирует в `data/sales.db` вместе с WAL/SHM сайдкарами.
 
 ## PRAGMA-инициализация
 
@@ -54,8 +56,10 @@ await self._db.execute("PRAGMA synchronous=NORMAL")
 **Write-Ahead Logging (WAL)** — режим журналирования, который позволяет читателям не блокироваться при записи. Особенности:
 
 - При WAL появляются дополнительные файлы: `secretary.db-wal` и `secretary.db-shm`
-- При корректном завершении (`close_db()`) выполняется `PRAGMA wal_checkpoint(TRUNCATE)` — данные из WAL переносятся в основной файл
-- **Важно для бэкапов**: при копировании `.db`-файла нужно также копировать `-wal` и `-shm` файлы, иначе данные могут быть потеряны
+- При корректном завершении все три БД выполняют `PRAGMA wal_checkpoint(TRUNCATE)`:
+  - Основная: `close_db()` в `db/database.py`
+  - Sales (Telegram/WhatsApp): `SalesDatabase.close()` в соответствующих `sales/database.py`
+- **Бэкапы безопасны**: `BackupService` автоматически вызывает WAL checkpoint перед копированием каждого `.db`-файла и включает `-wal`/`-shm` сайдкары как safety net (см. [[Backup]])
 
 ## Health Check
 
@@ -143,11 +147,13 @@ sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
 
 ## Тесты
 
-8 тестов в `tests/unit/test_sqlite_pragmas.py`:
+24 теста в `tests/unit/`:
 
 ```bash
-pytest tests/unit/test_sqlite_pragmas.py -v
+pytest tests/unit/ -v -o asyncio_mode=auto
 ```
+
+### PRAGMA тесты (`test_sqlite_pragmas.py`)
 
 | Тест | Что проверяет |
 |------|---------------|
@@ -159,6 +165,32 @@ pytest tests/unit/test_sqlite_pragmas.py -v
 | `test_telegram_sales_db_pragmas` | PRAGMA в Telegram sales DB |
 | `test_whatsapp_sales_db_pragmas` | PRAGMA в WhatsApp sales DB |
 | `test_sales_db_fk_enforced` | FK enforcement в sales DB |
+
+### Бэкап тесты (`test_backup_safety.py`)
+
+| Тест | Что проверяет |
+|------|---------------|
+| `test_checkpoint_wal_clears_wal_file` | WAL checkpoint обнуляет WAL-файл |
+| `test_checkpoint_wal_nonexistent_db` | Checkpoint на несуществующей БД не падает |
+| `test_backup_includes_sales_dbs` | ZIP содержит main DB + все sales DBs |
+| `test_backup_includes_wal_sidecars` | ZIP содержит непустые WAL/SHM сайдкары |
+| `test_backup_skips_empty_sidecars` | Пустые сайдкары не включаются |
+| `test_manifest_version_1_1` | Manifest version = 1.1 |
+| `test_restore_cleans_stale_wal` | Restore удаляет stale WAL/SHM |
+| `test_restore_handles_sales_dbs` | Restore распаковывает sales DBs |
+| `test_restore_creates_bak_files` | Restore создаёт .bak копии |
+| `test_get_system_info_includes_sales_dbs` | system_info содержит sales DBs |
+
+### Sales DB тесты (`test_sales_db_close.py`)
+
+| Тест | Что проверяет |
+|------|---------------|
+| `test_telegram_sales_close_checkpoints` | close() делает WAL checkpoint |
+| `test_whatsapp_sales_close_checkpoints` | close() делает WAL checkpoint |
+| `test_telegram_sales_default_path` | Default = `data/sales.db` |
+| `test_whatsapp_sales_default_path` | Default = `data/wa_sales.db` |
+| `test_telegram_legacy_migration` | `sales.db` мигрирует в `data/sales.db` |
+| `test_telegram_close_idempotent` | Двойной close() не падает |
 
 ---
 
