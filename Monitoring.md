@@ -61,7 +61,7 @@
 | **Orchestrator** | HTTP `/health` |
 | **vLLM** | HTTP `/health` на порту vLLM |
 | **Redis** | Ping команда |
-| **Database** | SELECT 1 |
+| **Database** | SELECT 1 + PRAGMA check (`journal_mode`, `foreign_keys_enabled`) |
 
 ### Алерты
 

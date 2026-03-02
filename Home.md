@@ -72,6 +72,7 @@
 | [[Chat-Sharing]] | Совместный доступ к чат-сессиям между пользователями |
 | [[Claude-Code]] | Claude Code CLI терминал в админ-панели (WebSocket) |
 | [[Backup]] | Экспорт/импорт конфигурации |
+| [[Database]] | SQLite: PRAGMA-конфигурация, WAL, миграции, диагностика |
 | [[Deployment-Profiles]] | Профили развёртывания (full/cloud/local) |
 | [[API-Reference]] | Справочник API (REST, OpenAI-совместимый) |
 | [[Installation]] | Руководство по установке (Docker и локально) |
@@ -110,4 +111,4 @@ docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
 ---
 
 **Версия документации:** 2.0
-**Последнее обновление:** Февраль 2026
+**Последнее обновление:** Март 2026

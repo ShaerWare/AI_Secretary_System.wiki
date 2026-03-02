@@ -289,11 +289,13 @@ http://172.17.0.1:11434
 ```
 Это IP Docker bridge, доступный из контейнеров.
 
-### База данных ошибка
+### База данных
 
 **Симптомы:**
 - "database is locked"
 - "unable to open database file"
+- `ON DELETE CASCADE` не работает
+- Ошибки `SQLITE_BUSY`
 
 **Решения:**
 
@@ -302,12 +304,41 @@ http://172.17.0.1:11434
 | Недостаточно места на диске | Очистите диск: `df -h`, удалите старые логи |
 | Файл БД повреждён | Восстановите из бэкапа: Admin Panel → Settings → Backup |
 | Миграция не применена | Запустите миграции: `python scripts/migrate_*.py` |
+| `ON DELETE CASCADE` не работает | Проверьте `PRAGMA foreign_keys` = 1 (см. ниже) |
+| `SQLITE_BUSY` при записи | Проверьте `PRAGMA busy_timeout` > 0 (должно быть 5000) |
+
+**Проверка PRAGMA (внутри Docker):**
+```bash
+docker exec ai-secretary python -c "
+import asyncio
+from db.database import AsyncSessionLocal, init_db
+from sqlalchemy import text
+async def check():
+    await init_db()
+    async with AsyncSessionLocal() as s:
+        for p in ['journal_mode','foreign_keys','busy_timeout','synchronous']:
+            print(f\"{p} = {(await s.execute(text(f'PRAGMA {p}'))).scalar()}\")
+asyncio.run(check())
+"
+# Ожидаемо: journal_mode=wal, foreign_keys=1, busy_timeout=5000, synchronous=1
+```
+
+**Проверка через health endpoint:**
+```bash
+curl -s http://localhost:8002/health | python3 -m json.tool
+# Ищите: "journal_mode": "wal", "foreign_keys_enabled": true
+```
 
 **Проверка целостности БД:**
 ```bash
-sqlite3 data.db "PRAGMA integrity_check;"
+sqlite3 data/secretary.db "PRAGMA integrity_check;"
 # Ответ должен быть: ok
+
+sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
+# Пустой вывод = нет нарушений FK
 ```
+
+**Примечание о WAL файлах:** В WAL-режиме рядом с `.db` файлом появляются `-wal` и `-shm` файлы. При ручном копировании БД обязательно копируйте все три файла. Подробнее: [[Database]]
 
 ## Логи и мониторинг
 
