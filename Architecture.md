@@ -31,18 +31,19 @@
 
 ## Текущее состояние
 
-### Монолит (исторический)
+### Что ещё требует декомпозиции
 
 | Компонент | Размер | Что содержит |
 |-----------|--------|-------------|
 | `orchestrator.py` | ~4100 строк | FastAPI entry point, инициализация сервисов, legacy endpoints, background tasks, регистрация 28 роутеров |
-| `db/models.py` | ~3700 строк | 54 SQLAlchemy модели всех доменов |
 | `db/integration.py` | ~2700 строк | 29 менеджеров — синглтоны на уровне модуля |
 
 ### Что уже хорошо структурировано
 
 | Компонент | Описание |
 |-----------|----------|
+| `modules/{domain}/models.py` | 53 SQLAlchemy модели, разделённые по 16 доменным файлам (Phase 1). `db/models.py` — фасад-реэкспорт |
+| `modules/core/` | EventBus, TaskRegistry, HealthRegistry (Phase 0) |
 | `app/routers/` | 28 отдельных файлов роутеров |
 | `db/repositories/` | 45 файлов, чистая изоляция, `BaseRepository` с generic CRUD |
 | `telegram_bot/`, `whatsapp_bot/` | Отдельные процессы, общаются через HTTP API |
@@ -60,12 +61,33 @@
 ```
 modules/
 ├── __init__.py
-└── core/
-    ├── __init__.py      ← реэкспорт всех публичных классов
-    ├── events.py        ← EventBus + BaseEvent
-    ├── tasks.py         ← TaskRegistry + TaskInfo
-    └── health.py        ← HealthRegistry + HealthStatus
+├── core/
+│   ├── __init__.py          ← реэкспорт EventBus, TaskRegistry, HealthRegistry
+│   ├── events.py            ← EventBus + BaseEvent
+│   ├── tasks.py             ← TaskRegistry + TaskInfo
+│   └── health.py            ← HealthRegistry + HealthStatus
+│
+│  ── Доменные модели (Phase 1) ──
+├── admin/models.py          ← UserConsent
+├── channels/
+│   ├── telegram/models.py   ← BotInstance, TelegramSession + 13 Bot*-моделей
+│   ├── whatsapp/models.py   ← WhatsAppInstance
+│   └── widget/models.py     ← WidgetInstance
+├── chat/models.py           ← ChatSession, ChatMessage, ChatSessionShare, ResourceShare
+├── claude_code/models.py    ← ClaudeCodeSession, ClaudeCodeProject
+├── core/models.py           ← User, Role, Workspace, SystemConfig и др.
+├── crm/models.py            ← AmoCRMConfig, AmoCRMSyncLog
+├── ecommerce/models.py      ← WooCommerceConfig
+├── kanban/models.py         ← KanbanProject, KanbanTask и др.
+├── knowledge/models.py      ← KnowledgeCollection, KnowledgeDocument, FAQEntry, GitHubRepoProject
+├── llm/models.py            ← CloudLLMProvider, LLMPreset, PROVIDER_TYPES
+├── monitoring/models.py     ← AuditLog, UsageLog, UsageLimits
+├── sales/models.py          ← PaymentLog
+├── speech/models.py         ← TTSPreset
+└── telephony/models.py      ← GSMCallLog, GSMSMSLog
 ```
+
+`db/models.py` остаётся как фасад — реэкспортирует все 53 модели и константы. Все существующие `from db.models import X` работают без изменений.
 
 ### Импорт
 
@@ -242,7 +264,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 | Фаза | Описание | Issue | Статус |
 |------|----------|-------|--------|
 | **0** | Инфраструктура core (EventBus, TaskRegistry, HealthRegistry) | [#490](https://github.com/ShaerWare/AI_Secretary_System/issues/490) | ✅ Завершена |
-| **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ⏳ |
+| **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ✅ Завершена ([PR #499](https://github.com/ShaerWare/AI_Secretary_System/pull/499)) |
 | **2** | Разделение `db/integration.py` → доменные менеджеры | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ⏳ |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ⏳ |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ⏳ |
@@ -251,9 +273,9 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 
 ### Ключевые ограничения
 
-1. **Alembic-миграции** — `db/models.py` остаётся как фасад-реэкспорт, чтобы не ломать `from db.models import ...` в существующих миграциях
+1. **Alembic-миграции** — `db/models.py` остаётся как фасад-реэкспорт, все `from db.models import ...` работают (реализовано в Phase 1)
 2. **SQLAlchemy Base** — единый `Base` из `db/database.py` для всех доменных моделей (create_all, relationships, autogenerate)
-3. **Cross-domain FK** — `workspace_id`, `owner_id → User.id` — нормальная зависимость "все зависят от core", FK сохраняются
+3. **Cross-domain FK** — `workspace_id`, `owner_id → User.id` — ForeignKey по строковым именам таблиц, доменные модули не импортируют друг друга
 4. **Параллельная разработка** — каждую фазу делает одна машина, мелкие PR с чёткими границами
 
 ---

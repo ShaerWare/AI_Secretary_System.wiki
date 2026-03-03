@@ -399,7 +399,7 @@ app/routers/kanban.py (15 endpoints)
   -> db/integration.py (async_kanban_manager + async_kanban_project_manager)
     -> db/repositories/kanban.py (KanbanRepository)
     -> db/repositories/kanban_project.py (KanbanProjectRepository)
-      -> db/models.py (KanbanProject, KanbanTask, KanbanTaskDependency, KanbanChecklistItem)
+      -> modules/kanban/models.py (KanbanProject, KanbanTask, KanbanTaskDependency, KanbanChecklistItem)
 
 app/services/github_kanban_sync.py (sync_all_issues, push_status_to_github, handle_issue_webhook)
   -> db/integration.py (async_kanban_manager, async_kanban_project_manager)

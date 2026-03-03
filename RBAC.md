@@ -547,7 +547,7 @@ Inline-скрипт Service Worker вынесен из `admin/index.html` в `ad
 - `email` — новая колонка (VARCHAR(255), nullable, unique)
 
 **Код:**
-- Модель: `UserIdentity` в `db/models.py`, связь `User.identities` (one-to-many)
+- Модель: `UserIdentity` в `modules/core/models.py`, связь `User.identities` (one-to-many)
 - Репозиторий: `UserIdentityRepository` в `db/repositories/user_identity.py`
 - Менеджер: `AsyncUserIdentityManager` в `db/integration.py` (синглтон `async_user_identity_manager`)
 - `VALID_ROLES` в `user.py`: `("guest", "web", "user", "admin", "contact")`
@@ -817,7 +817,7 @@ function isVisible(item: { module?: string; minLevel?: string; localOnly?: boole
 
 ### Backend
 
-- **Модели**: `Role`, `RolePermission`, `Workspace`, `WorkspaceMember`, `WorkspaceInvite` в `db/models.py`
+- **Модели**: `Role`, `RolePermission`, `Workspace`, `WorkspaceMember`, `WorkspaceInvite` в `modules/core/models.py` (реэкспорт через `db/models.py`)
 - **Репозитории**: `RoleRepository` в `db/repositories/role.py`, `WorkspaceRepository` в `db/repositories/workspace.py`
 - **Менеджеры**: `AsyncRoleManager`, `AsyncWorkspaceManager` в `db/integration.py`
 - **Auth-хелперы**: `level_gte()`, `get_user_permissions()`, `require_permission()`, `user_has_level()`, `invalidate_permissions_cache()` в `auth_manager.py`

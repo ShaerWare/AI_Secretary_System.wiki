@@ -252,7 +252,7 @@ app/routers/amocrm.py
   → app/services/amocrm_service.py (AmoCRMService)
     → AsyncAmoCRMManager (db/integration.py)
       → AmoCRMRepository (db/repositories/amocrm.py)
-        → AmoCRMConfig, AmoCRMToken (db/models.py)
+        → AmoCRMConfig, AmoCRMSyncLog (modules/crm/models.py)
 ```
 
 ### AmoCRMService

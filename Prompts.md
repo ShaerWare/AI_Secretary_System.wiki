@@ -30,9 +30,9 @@
 
 | Место | Файл | Приоритет |
 |-------|------|-----------|
-| **БД** (таблица `llm_presets`) | `db/models.py` → `LLMPreset` | Первый (основной) |
+| **БД** (таблица `llm_presets`) | `modules/llm/models.py` → `LLMPreset` | Первый (основной) |
 | **Python-код** (fallback) | `vllm_llm_service.py:160-210` → `SECRETARY_PERSONAS` | Второй (если в БД пусто) |
-| **Python-код** (seed) | `db/models.py:1110-1169` → `DEFAULT_LLM_PRESETS` | Начальные данные при миграции |
+| **Python-код** (seed) | `modules/llm/models.py` → `DEFAULT_LLM_PRESETS` | Начальные данные при миграции |
 
 Промпт из БД всегда главнее. При первом запуске данные из `DEFAULT_LLM_PRESETS` копируются в таблицу `llm_presets`.
 
@@ -177,8 +177,8 @@ Telegram-боты с воронкой продаж используют отде
 
 | Место | Файл |
 |-------|------|
-| **БД** (таблица `bot_agent_prompts`) | `db/models.py` → `BotAgentPrompt` |
-| **Python-код** (seed) | `db/models.py:2139-2341` → `DEFAULT_AGENT_PROMPTS` |
+| **БД** (таблица `bot_agent_prompts`) | `modules/channels/telegram/models.py` → `BotAgentPrompt` |
+| **Python-код** (seed) | `modules/channels/telegram/models.py` → `DEFAULT_AGENT_PROMPTS` |
 
 ### Ключи промптов
 
@@ -229,7 +229,7 @@ DELETE /admin/bots/{bot_id}/sales/prompts/{prompt_id}  # Удалить
 
 ### Где хранятся
 
-Конфигурация `action_buttons` хранится в JSON-поле настроек бота (`BotInstance.config`). Дефолтные кнопки: `db/models.py:916-1045` → `DEFAULT_ACTION_BUTTONS`.
+Конфигурация `action_buttons` хранится в JSON-поле настроек бота (`BotInstance.config`). Дефолтные кнопки: `modules/channels/telegram/models.py` → `DEFAULT_ACTION_BUTTONS`.
 
 ### Кнопки со своими промптами
 

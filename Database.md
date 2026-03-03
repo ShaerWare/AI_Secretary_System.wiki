@@ -194,6 +194,37 @@ async with AsyncSessionLocal() as session:
     # нет commit → данные потеряются!
 ```
 
+## Модели
+
+53 SQLAlchemy модели разделены по 16 доменным файлам `modules/{domain}/models.py`. `Base` определён в `db/database.py`. `db/models.py` — фасад-реэкспорт для backward compatibility.
+
+| Домен | Файл | Модели |
+|-------|------|--------|
+| core | `modules/core/models.py` | User, UserIdentity, UserSession, Role, RolePermission, Workspace, WorkspaceMember, WorkspaceInvite, SystemConfig |
+| chat | `modules/chat/models.py` | ChatSession, ChatMessage, ChatSessionShare, ResourceShare |
+| telegram | `modules/channels/telegram/models.py` | BotInstance, TelegramSession + 13 Bot*-моделей |
+| whatsapp | `modules/channels/whatsapp/models.py` | WhatsAppInstance |
+| widget | `modules/channels/widget/models.py` | WidgetInstance |
+| llm | `modules/llm/models.py` | CloudLLMProvider, LLMPreset |
+| knowledge | `modules/knowledge/models.py` | KnowledgeCollection, KnowledgeDocument, FAQEntry, GitHubRepoProject |
+| speech | `modules/speech/models.py` | TTSPreset |
+| monitoring | `modules/monitoring/models.py` | AuditLog, UsageLog, UsageLimits |
+| crm | `modules/crm/models.py` | AmoCRMConfig, AmoCRMSyncLog |
+| ecommerce | `modules/ecommerce/models.py` | WooCommerceConfig |
+| kanban | `modules/kanban/models.py` | KanbanProject, KanbanTask, KanbanTaskDependency, KanbanChecklistItem |
+| claude_code | `modules/claude_code/models.py` | ClaudeCodeSession, ClaudeCodeProject |
+| sales | `modules/sales/models.py` | PaymentLog |
+| admin | `modules/admin/models.py` | UserConsent |
+| telephony | `modules/telephony/models.py` | GSMCallLog, GSMSMSLog |
+
+### Добавление новой модели
+
+1. Создать/редактировать `modules/{domain}/models.py` — `from db.database import Base`
+2. Добавить реэкспорт в `db/models.py` (import + `__all__`)
+3. Создать Alembic-миграцию: `alembic revision --autogenerate -m "description"`
+
+> Подробнее: [PR #499](https://github.com/ShaerWare/AI_Secretary_System/pull/499), issue [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491)
+
 ## Миграции
 
 Три системы миграций:
@@ -264,7 +295,7 @@ sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
 
 ## Тесты
 
-41 тест в `tests/unit/`:
+65 тестов в `tests/unit/`:
 
 ```bash
 pytest tests/unit/ -v -o asyncio_mode=auto
