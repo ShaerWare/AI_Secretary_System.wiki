@@ -275,7 +275,7 @@ wiki-pages/                          # Директория с документ�
 
 app/services/wiki_rag_service.py     # TF-IDF поисковый движок
 app/routers/wiki_rag.py              # API-роутер (8 эндпоинтов)
-modules/knowledge/models.py → KnowledgeDocument  # SQLAlchemy модель
+db/models.py → KnowledgeDocument     # SQLAlchemy модель
 db/repositories/knowledge_document.py # Репозиторий
 modules/knowledge/service.py → KnowledgeDocService  # Доменный сервис (ранее AsyncKnowledgeDocManager в db/integration.py)
 ```

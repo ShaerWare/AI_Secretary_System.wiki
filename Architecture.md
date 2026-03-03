@@ -37,7 +37,7 @@
 |-----------|--------|-------------|
 | `orchestrator.py` | ~4100 строк | FastAPI entry point, инициализация сервисов, legacy endpoints, background tasks, регистрация 28 роутеров |
 | `db/models.py` | ~200 строк (фасад) | Реэкспорт моделей из `modules/*/models.py` (54 модели) |
-| `db/integration.py` | ~2700 строк | 29 менеджеров — синглтоны на уровне модуля (будет заменён фасадом в Phase 2.2) |
+| `db/integration.py` | 93 строки (фасад) | Реэкспорт сервисов из `modules/*/service.py` под старыми именами + 30 синглтонов |
 
 ### Что уже хорошо структурировано
 
@@ -272,7 +272,23 @@ modules/
 
 **Импорт:** `from modules.chat.service import ChatService` (прямой) или `from db.integration import async_chat_manager` (backward-compatible синглтон).
 
-**Known limitation:** доменные `__init__.py` не реэкспортируют сервисы из-за циклического импорта `db/models.py` → `modules/X/__init__.py` → `service.py` → `db/repositories` → `db/models.py`. Будет решено в Phase 2.3 ([#503](https://github.com/ShaerWare/AI_Secretary_System/issues/503)).
+**Known issue — circular import:** доменные `__init__.py` **нельзя** использовать для реэкспорта сервисов. Цепочка: `db/models.py` → `modules/X/__init__.py` → `service.py` → `db/repositories` → `db/models.py` (цикл). Сервисы импортируются напрямую: `from modules.chat.service import ChatService`. Будет решено в Phase 3+ (устранение eager imports в `db/models.py`).
+
+---
+
+### Phase 2.2: Фасад `db/integration.py`
+
+> **Статус:** реализовано (PR [#506](https://github.com/ShaerWare/AI_Secretary_System/pull/506), issue [#502](https://github.com/ShaerWare/AI_Secretary_System/issues/502))
+
+Монолитный `db/integration.py` (2688 строк) заменён на 93-строчный фасад. Файл импортирует сервисы из доменных модулей и реэкспортирует под старыми именами:
+
+```python
+from modules.chat.service import ChatService as AsyncChatManager
+async_chat_manager = AsyncChatManager()
+# ... 30 синглтонов, 3 lifecycle-функции
+```
+
+Ноль изменений в 28 файлах-потребителях.
 
 ---
 
@@ -301,7 +317,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 |------|----------|-------|--------|
 | **0** | Инфраструктура core (EventBus, TaskRegistry, HealthRegistry) | [#490](https://github.com/ShaerWare/AI_Secretary_System/issues/490) | ✅ Завершена |
 | **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ✅ Завершена |
-| **2** | Разделение `db/integration.py` → доменные сервисы | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | 🔄 Phase 2.1 завершена ([#501](https://github.com/ShaerWare/AI_Secretary_System/issues/501)), 2.2 ([#502](https://github.com/ShaerWare/AI_Secretary_System/issues/502)) и 2.3 ([#503](https://github.com/ShaerWare/AI_Secretary_System/issues/503)) в ожидании |
+| **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ⏳ |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ⏳ |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ⏳ |
