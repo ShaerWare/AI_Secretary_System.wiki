@@ -248,16 +248,11 @@ Incoming webhook → Signature verification (X-Hub-Signature-256)
 
 ## RBAC
 
-Все эндпоинты защищены через `require_permission("channels", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+- **Admin** — видит и управляет всеми ботами в workspace
+- **User/Web** — только свои боты (`owner_id`)
+- **Guest** — только чтение
 
-| Уровень | Эндпоинты |
-|---------|-----------|
-| `view` | GET instances list/detail/status/logs |
-| `edit` | POST/PUT/DELETE instances CRUD, start/stop/restart |
-
-Двухуровневая изоляция: `owner_id` + `workspace_id` (из JWT). `manage`-уровень видит все инстансы workspace, остальные — только свои. Action-эндпоинты (start/stop/restart/status/logs) проверяют workspace через gate-check. Системные методы (`get_auto_start_instances`, `get_instance_with_token`) не фильтруются.
-
-Подробнее: [[RBAC]]
+Все CRUD-эндпоинты и action-эндпоинты (start/stop/restart/status/logs) фильтруются по `workspace_id` из JWT. Системные методы (`get_auto_start_instances`, `get_instance_with_token`) не фильтруются — работают без JWT-контекста.
 
 ## Миграция
 

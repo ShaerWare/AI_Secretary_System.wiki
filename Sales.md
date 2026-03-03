@@ -363,14 +363,9 @@ start → quiz → segment → conversation
 
 ## RBAC
 
-Все эндпоинты защищены через `require_permission("sales", level)`. Уровни: `view` (просмотр), `edit` (изменение).
-
-| Уровень | Эндпоинты |
-|---------|-----------|
-| `view` | GET prompts, quiz, segments, followups, followups/queue, testimonials, hardware, hardware/audit, abtests, subscribers, subscribers/stats, github-config, users, events, funnel, funnel/daily, discovery |
-| `edit` | POST/PUT/DELETE для всех CRUD-сущностей, broadcast, github-config save, delete user profile |
-
-Подробнее: [[RBAC]]
+- **Admin** — полный доступ ко всем воронкам
+- **User/Web** — только свои боты (по `owner_id`)
+- **Guest** — только чтение
 
 ---
 

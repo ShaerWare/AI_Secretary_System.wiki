@@ -36,12 +36,8 @@
 ### Система
 * [[Settings]]
 * [[Backup]]
-* [[Database]]
 * [[Wiki-RAG]]
 * [[Deployment-Profiles]]
-
-### Разработка
-* [[Architecture]]
 
 ### Интеграции
 * [[Cloud-LLM-Providers]]

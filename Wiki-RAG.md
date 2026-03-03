@@ -288,17 +288,9 @@ API: `POST /admin/wiki-rag/reload`
 
 ## RBAC
 
-Все эндпоинты защищены через `require_permission("wiki", level)`. Уровни: `view` (просмотр), `edit` (изменение), `manage` (переиндексация).
-
-| Уровень | Эндпоинты |
-|---------|-----------|
-| `view` | GET collections, collection/{id}, stats, documents, document/{id}; POST search |
-| `edit` | POST/PUT/DELETE collections CRUD, POST upload, PUT/DELETE documents |
-| `manage` | POST reload, POST reindex-embeddings, POST collections/{id}/reload |
-
-При загрузке документа `manage`-уровень не привязывает owner_id (видит все документы), остальные привязывают к себе.
-
-Подробнее: [[RBAC]]
+- **Admin** — полный доступ (загрузка, редактирование, удаление)
+- **User/Web** — загрузка, редактирование и удаление своих документов
+- **Guest** — только чтение и поиск
 
 ## Технические детали
 

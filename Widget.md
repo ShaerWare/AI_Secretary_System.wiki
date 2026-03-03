@@ -228,16 +228,11 @@ window.aiChat = {
 
 ## RBAC
 
-Все эндпоинты защищены через `require_permission("channels", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+- **Admin** — видит и управляет всеми виджетами в workspace
+- **User/Web** — только свои виджеты (`owner_id`)
+- **Guest** — только чтение
 
-| Уровень | Эндпоинты |
-|---------|-----------|
-| `view` | GET config, instances list/detail |
-| `edit` | POST/PUT/DELETE config, instances CRUD |
-
-Двухуровневая изоляция: `owner_id` + `workspace_id` (из JWT). `manage`-уровень видит все виджеты workspace, остальные — только свои. Публичные эндпоинты (`widget.js`, `/widget/status`, `/widget/chat/session/{id}`) не фильтруются.
-
-Подробнее: [[RBAC]]
+Все CRUD-эндпоинты фильтруются по `workspace_id` из JWT. Публичные эндпоинты (`widget.js`, `/widget/status`, `/widget/chat/session/{id}`) не фильтруются — работают без JWT-контекста.
 
 ## Безопасность
 

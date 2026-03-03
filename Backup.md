@@ -179,71 +179,18 @@ Backup-система позволяет:
 
 Если ошибка → импорт откатывается (rollback), система остаётся в исходном состоянии.
 
-## ZIP-бэкапы (базы данных)
-
-Помимо JSON-экспорта конфигурации, система поддерживает полные ZIP-бэкапы баз данных.
-
-### Что включается в ZIP-бэкап
-
-| Компонент | Описание |
-|-----------|----------|
-| `data/secretary.db` | Основная БД (всегда) |
-| `data/*sales*.db` | Все sales DBs (Telegram + WhatsApp, автообнаружение) |
-| `data/*.db-wal`, `*.db-shm` | WAL/SHM сайдкары (непустые, как safety net) |
-| `voices/` | Голосовые сэмплы (опционально) |
-| `adapters/` | LoRA-адаптеры (опционально) |
-| `manifest.json` | Метаданные: version, checksums, timestamps |
-
-### WAL-безопасность
-
-Перед копированием каждого `.db`-файла выполняется **WAL checkpoint** (`PRAGMA wal_checkpoint(TRUNCATE)`) через синхронный `sqlite3`:
-
-```python
-def _checkpoint_wal(self, db_path: Path) -> None:
-    conn = sqlite3.connect(str(db_path))
-    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    conn.close()
-```
-
-Это гарантирует, что все закоммиченные данные из WAL-журнала перенесены в основной `.db`-файл. Дополнительно включаются `-wal`/`-shm` файлы как safety net.
-
-### Restore
-
-При восстановлении из бэкапа:
-
-1. Создаётся `.bak` копия каждого существующего `.db`-файла
-2. **Удаляются stale WAL/SHM** файлы (предотвращает чтение устаревшего журнала)
-3. Распаковываются все `.db`-файлы из архива
-4. Распаковываются сайдкары, если присутствуют в архиве
-
-### Manifest (v1.1)
-
-```json
-{
-  "version": "1.1",
-  "created_at": "2026-03-02T12:00:00",
-  "description": "Scheduled backup",
-  "includes": { "database": true, "voices": false, "adapters": false },
-  "files": {
-    "data/secretary.db": { "size": 2560000, "checksum": "abc123..." },
-    "data/sales.db": { "size": 51200, "checksum": "def456..." },
-    "data/wa_sales_1.db": { "size": 40960, "checksum": "ghi789..." }
-  }
-}
-```
-
 ## Архитектура
 
 ### Сервис
 
-`app/services/backup_service.py` — ZIP-бэкапы и JSON-экспорт/импорт:
+`app/services/backup_service.py` — основная логика экспорта/импорта:
 
 ```python
 class BackupService:
-    def create_backup(include_voices, include_adapters, description) -> dict
-    def restore_backup(filename, restore_database, ...) -> dict
-    def validate_backup(filename) -> dict
-    def get_system_info() -> dict  # включает sales_databases
+    async def export_faq() -> dict
+    async def export_tts_presets() -> dict
+    async def export_full_config() -> dict
+    async def import_config(data: dict) -> ImportResult
 ```
 
 ### Роутер
@@ -251,11 +198,10 @@ class BackupService:
 `app/routers/backup.py` — HTTP API:
 
 ```python
-@router.post("/admin/backup/create")     # ZIP backup
-@router.post("/admin/backup/restore")    # ZIP restore
-@router.get("/admin/backup/list")        # List backups
-@router.get("/admin/backup/export/faq")  # JSON export
-@router.post("/admin/backup/import")     # JSON import
+@router.get("/admin/backup/export/faq")
+@router.get("/admin/backup/export/presets")
+@router.get("/admin/backup/export/full")
+@router.post("/admin/backup/import")
 ```
 
 ### Формат даты

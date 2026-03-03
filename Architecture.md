@@ -31,19 +31,18 @@
 
 ## Текущее состояние
 
-### Что ещё требует декомпозиции
+### Монолит (исторический)
 
 | Компонент | Размер | Что содержит |
 |-----------|--------|-------------|
 | `orchestrator.py` | ~4100 строк | FastAPI entry point, инициализация сервисов, legacy endpoints, background tasks, регистрация 28 роутеров |
-| `db/integration.py` | ~2700 строк | 29 менеджеров — синглтоны на уровне модуля |
+| `db/models.py` | ~200 строк (фасад) | Реэкспорт моделей из `modules/*/models.py` (54 модели) |
+| `db/integration.py` | ~2700 строк | 29 менеджеров — синглтоны на уровне модуля (будет заменён фасадом в Phase 2.2) |
 
 ### Что уже хорошо структурировано
 
 | Компонент | Описание |
 |-----------|----------|
-| `modules/{domain}/models.py` | 53 SQLAlchemy модели, разделённые по 16 доменным файлам (Phase 1). `db/models.py` — фасад-реэкспорт |
-| `modules/core/` | EventBus, TaskRegistry, HealthRegistry (Phase 0) |
 | `app/routers/` | 28 отдельных файлов роутеров |
 | `db/repositories/` | 45 файлов, чистая изоляция, `BaseRepository` с generic CRUD |
 | `telegram_bot/`, `whatsapp_bot/` | Отдельные процессы, общаются через HTTP API |
@@ -52,42 +51,21 @@
 
 ---
 
-## Модульная инфраструктура (`modules/core/`)
+## Модульная инфраструктура (`modules/`)
+
+### Phase 0: Core (`modules/core/`)
 
 > **Статус:** реализовано (PR [#497](https://github.com/ShaerWare/AI_Secretary_System/pull/497), issue [#490](https://github.com/ShaerWare/AI_Secretary_System/issues/490))
 
-Фундамент для модульной декомпозиции. Три компонента, которые будут использоваться всеми доменными модулями.
+Фундамент для модульной декомпозиции. Три компонента, которые используются всеми доменными модулями.
 
 ```
-modules/
-├── __init__.py
-├── core/
-│   ├── __init__.py          ← реэкспорт EventBus, TaskRegistry, HealthRegistry
-│   ├── events.py            ← EventBus + BaseEvent
-│   ├── tasks.py             ← TaskRegistry + TaskInfo
-│   └── health.py            ← HealthRegistry + HealthStatus
-│
-│  ── Доменные модели (Phase 1) ──
-├── admin/models.py          ← UserConsent
-├── channels/
-│   ├── telegram/models.py   ← BotInstance, TelegramSession + 13 Bot*-моделей
-│   ├── whatsapp/models.py   ← WhatsAppInstance
-│   └── widget/models.py     ← WidgetInstance
-├── chat/models.py           ← ChatSession, ChatMessage, ChatSessionShare, ResourceShare
-├── claude_code/models.py    ← ClaudeCodeSession, ClaudeCodeProject
-├── core/models.py           ← User, Role, Workspace, SystemConfig и др.
-├── crm/models.py            ← AmoCRMConfig, AmoCRMSyncLog
-├── ecommerce/models.py      ← WooCommerceConfig
-├── kanban/models.py         ← KanbanProject, KanbanTask и др.
-├── knowledge/models.py      ← KnowledgeCollection, KnowledgeDocument, FAQEntry, GitHubRepoProject
-├── llm/models.py            ← CloudLLMProvider, LLMPreset, PROVIDER_TYPES
-├── monitoring/models.py     ← AuditLog, UsageLog, UsageLimits
-├── sales/models.py          ← PaymentLog
-├── speech/models.py         ← TTSPreset
-└── telephony/models.py      ← GSMCallLog, GSMSMSLog
+modules/core/
+├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry
+├── events.py        ← EventBus + BaseEvent
+├── tasks.py         ← TaskRegistry + TaskInfo
+└── health.py        ← HealthRegistry + HealthStatus
 ```
-
-`db/models.py` остаётся как фасад — реэкспортирует все 53 модели и константы. Все существующие `from db.models import X` работают без изменений.
 
 ### Импорт
 
@@ -240,6 +218,64 @@ print(result["status"])  # "ok"
 
 ---
 
+### Phase 1: Доменные модели (`modules/*/models.py`)
+
+> **Статус:** реализовано (PR [#499](https://github.com/ShaerWare/AI_Secretary_System/pull/499), issue [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491))
+
+54 SQLAlchemy модели разнесены из монолитного `db/models.py` по доменным файлам. `db/models.py` стал фасадом-реэкспортом (~200 строк).
+
+```
+modules/
+├── core/models.py           ← User, UserSession, Role, Workspace, SystemConfig, ...
+├── chat/models.py           ← ChatSession, ChatMessage, ChatShare
+├── knowledge/models.py      ← FAQEntry, KnowledgeDocument, KnowledgeCollection
+├── channels/telegram/models.py  ← BotInstance, TelegramSession
+├── channels/whatsapp/models.py  ← WhatsAppInstance
+├── channels/widget/models.py    ← WidgetInstance
+├── kanban/models.py         ← KanbanTask, KanbanTaskDependency, KanbanChecklistItem, ...
+├── monitoring/models.py     ← AuditLog, PaymentLog
+├── llm/models.py            ← CloudLLMProvider, LLMPreset
+├── speech/models.py         ← TTSPreset
+├── crm/models.py            ← AmoCRMConfig, AmoCRMSyncLog
+├── ecommerce/models.py      ← WooCommerceConfig
+├── telephony/models.py      ← GSMCallLog, GSMSMSLog
+├── admin/models.py          ← ResourceShare
+├── claude_code/models.py    ← ClaudeCodeConversation, ClaudeCodeProject
+└── sales/models.py          ← BotAgentPrompt, BotSegment, BotUserProfile, ...
+```
+
+---
+
+### Phase 2.1: Доменные сервисы (`modules/*/service.py`)
+
+> **Статус:** реализовано (PR [#504](https://github.com/ShaerWare/AI_Secretary_System/pull/504), issue [#501](https://github.com/ShaerWare/AI_Secretary_System/issues/501))
+
+31 менеджер-класс извлечён из `db/integration.py` в 15 доменных файлов. Именование: `AsyncXManager` → `XService`. Additive-only — `db/integration.py` пока не изменён.
+
+| Модуль | Файл | Сервисы |
+|--------|------|---------|
+| `modules/core/` | `service.py` | `DatabaseService`, `UserService`, `UserSessionService`, `RoleService`, `WorkspaceService`, `ConfigService`, `UserIdentityService` |
+| `modules/chat/` | `service.py` | `ChatService`, `ChatShareService` |
+| `modules/knowledge/` | `service.py` | `FAQService`, `KnowledgeDocService`, `KnowledgeCollectionService`, `GitHubRepoProjectService` |
+| `modules/channels/telegram/` | `service.py` | `BotInstanceService`, `TelegramSessionService` |
+| `modules/channels/whatsapp/` | `service.py` | `WhatsAppInstanceService` |
+| `modules/channels/widget/` | `service.py` | `WidgetInstanceService` |
+| `modules/kanban/` | `service.py` | `KanbanService`, `KanbanProjectService` |
+| `modules/claude_code/` | `service.py` | `ClaudeCodeService`, `ClaudeCodeProjectService` |
+| `modules/llm/` | `service.py` | `CloudProviderService` |
+| `modules/monitoring/` | `service.py` | `AuditService`, `PaymentService` |
+| `modules/admin/` | `service.py` | `ResourceShareService` |
+| `modules/speech/` | `service.py` | `PresetService` |
+| `modules/crm/` | `service.py` | `AmoCRMService` |
+| `modules/ecommerce/` | `service.py` | `WooCommerceService` |
+| `modules/telephony/` | `service.py` | `GSMService` |
+
+**Импорт:** `from modules.chat.service import ChatService` (прямой) или `from db.integration import async_chat_manager` (backward-compatible синглтон).
+
+**Known limitation:** доменные `__init__.py` не реэкспортируют сервисы из-за циклического импорта `db/models.py` → `modules/X/__init__.py` → `service.py` → `db/repositories` → `db/models.py`. Будет решено в Phase 2.3 ([#503](https://github.com/ShaerWare/AI_Secretary_System/issues/503)).
+
+---
+
 ## Тесты
 
 24 unit-теста для core-инфраструктуры:
@@ -264,8 +300,8 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 | Фаза | Описание | Issue | Статус |
 |------|----------|-------|--------|
 | **0** | Инфраструктура core (EventBus, TaskRegistry, HealthRegistry) | [#490](https://github.com/ShaerWare/AI_Secretary_System/issues/490) | ✅ Завершена |
-| **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ✅ Завершена ([PR #499](https://github.com/ShaerWare/AI_Secretary_System/pull/499)) |
-| **2** | Разделение `db/integration.py` → доменные менеджеры | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ⏳ |
+| **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ✅ Завершена |
+| **2** | Разделение `db/integration.py` → доменные сервисы | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | 🔄 Phase 2.1 завершена ([#501](https://github.com/ShaerWare/AI_Secretary_System/issues/501)), 2.2 ([#502](https://github.com/ShaerWare/AI_Secretary_System/issues/502)) и 2.3 ([#503](https://github.com/ShaerWare/AI_Secretary_System/issues/503)) в ожидании |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ⏳ |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ⏳ |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ⏳ |
@@ -273,9 +309,9 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 
 ### Ключевые ограничения
 
-1. **Alembic-миграции** — `db/models.py` остаётся как фасад-реэкспорт, все `from db.models import ...` работают (реализовано в Phase 1)
+1. **Alembic-миграции** — `db/models.py` остаётся как фасад-реэкспорт, чтобы не ломать `from db.models import ...` в существующих миграциях
 2. **SQLAlchemy Base** — единый `Base` из `db/database.py` для всех доменных моделей (create_all, relationships, autogenerate)
-3. **Cross-domain FK** — `workspace_id`, `owner_id → User.id` — ForeignKey по строковым именам таблиц, доменные модули не импортируют друг друга
+3. **Cross-domain FK** — `workspace_id`, `owner_id → User.id` — нормальная зависимость "все зависят от core", FK сохраняются
 4. **Параллельная разработка** — каждую фазу делает одна машина, мелкие PR с чёткими границами
 
 ---

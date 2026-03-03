@@ -255,42 +255,6 @@ docker compose restart orchestrator
 
 Теперь все запросы к amoCRM будут идти через хост-прокси с доступом к VPN.
 
-## Бэкапы
-
-### Данные потеряны после восстановления из бэкапа
-
-**Симптомы:**
-- После restore отсутствуют данные, которые были в системе до бэкапа
-- Sales DB пустая после restore
-
-**Причины и решения:**
-
-| Причина | Решение |
-|---------|---------|
-| Бэкап создан старой версией (v1.0) без WAL checkpoint | Пересоздайте бэкап текущей версией (v1.1) |
-| Sales DBs не были включены в бэкап | Проверьте `manifest.json` — должны быть `data/sales*.db` |
-| Stale WAL файлы после restore | Система автоматически удаляет stale WAL/SHM (v1.1+) |
-
-**Проверка содержимого бэкапа:**
-```bash
-# Список файлов в ZIP
-unzip -l backups/backup_20260302_120000.zip
-
-# Проверка manifest
-unzip -p backups/backup_20260302_120000.zip manifest.json | python3 -m json.tool
-```
-
-### Sales DB не попадает в бэкап
-
-**Причина:** Sales DB находится вне `data/` (legacy-путь `sales.db` в корне проекта)
-
-**Решение:** Обновите систему до v1.1 — бот автоматически мигрирует `sales.db` → `data/sales.db` при старте. Либо вручную:
-```bash
-mv sales.db data/sales.db
-mv sales.db-wal data/sales.db-wal 2>/dev/null
-mv sales.db-shm data/sales.db-shm 2>/dev/null
-```
-
 ## Общие проблемы
 
 ### Vosk модель не найдена
@@ -325,13 +289,11 @@ http://172.17.0.1:11434
 ```
 Это IP Docker bridge, доступный из контейнеров.
 
-### База данных
+### База данных ошибка
 
 **Симптомы:**
 - "database is locked"
 - "unable to open database file"
-- `ON DELETE CASCADE` не работает
-- Ошибки `SQLITE_BUSY`
 
 **Решения:**
 
@@ -340,41 +302,12 @@ http://172.17.0.1:11434
 | Недостаточно места на диске | Очистите диск: `df -h`, удалите старые логи |
 | Файл БД повреждён | Восстановите из бэкапа: Admin Panel → Settings → Backup |
 | Миграция не применена | Запустите миграции: `python scripts/migrate_*.py` |
-| `ON DELETE CASCADE` не работает | Проверьте `PRAGMA foreign_keys` = 1 (см. ниже) |
-| `SQLITE_BUSY` при записи | Проверьте `PRAGMA busy_timeout` > 0 (должно быть 5000) |
-
-**Проверка PRAGMA (внутри Docker):**
-```bash
-docker exec ai-secretary python -c "
-import asyncio
-from db.database import AsyncSessionLocal, init_db
-from sqlalchemy import text
-async def check():
-    await init_db()
-    async with AsyncSessionLocal() as s:
-        for p in ['journal_mode','foreign_keys','busy_timeout','synchronous']:
-            print(f\"{p} = {(await s.execute(text(f'PRAGMA {p}'))).scalar()}\")
-asyncio.run(check())
-"
-# Ожидаемо: journal_mode=wal, foreign_keys=1, busy_timeout=5000, synchronous=1
-```
-
-**Проверка через health endpoint:**
-```bash
-curl -s http://localhost:8002/health | python3 -m json.tool
-# Ищите: "journal_mode": "wal", "foreign_keys_enabled": true
-```
 
 **Проверка целостности БД:**
 ```bash
-sqlite3 data/secretary.db "PRAGMA integrity_check;"
+sqlite3 data.db "PRAGMA integrity_check;"
 # Ответ должен быть: ok
-
-sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
-# Пустой вывод = нет нарушений FK
 ```
-
-**Примечание о WAL файлах:** В WAL-режиме рядом с `.db` файлом появляются `-wal` и `-shm` файлы. При ручном копировании БД обязательно копируйте все три файла. Подробнее: [[Database]]
 
 ## Логи и мониторинг
 

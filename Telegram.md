@@ -285,18 +285,11 @@ POST /admin/telegram/instances/{id}/start
 
 ## RBAC
 
-Все эндпоинты защищены через `require_permission("channels", level)`. Уровни: `view` (просмотр), `edit` (изменение).
+- **Admin** — видит и управляет всеми ботами в workspace
+- **User/Web** — только свои боты (`owner_id`)
+- **Guest** — только чтение
 
-| Уровень | Эндпоинты |
-|---------|-----------|
-| `view` | GET config, status, sessions, instances list/detail/status/sessions/logs, yoomoney auth-url/status |
-| `edit` | POST/PUT/DELETE config, instances CRUD, start/stop/restart, clear sessions, yoomoney disconnect |
-
-Двухуровневая изоляция: `owner_id` + `workspace_id` (из JWT). `manage`-уровень видит все инстансы workspace, остальные — только свои. Action-эндпоинты (start/stop/restart/logs/sessions) проверяют workspace через gate-check.
-
-5 внутренних эндпоинтов без авторизации: POST sessions (bot→orchestrator), POST/GET payments, GET payments/stats, GET yoomoney/callback. Системные методы (`get_auto_start_instances`, `get_instance_with_token`) также не фильтруются.
-
-Подробнее: [[RBAC]]
+Все CRUD-эндпоинты и action-эндпоинты (start/stop/restart/logs/sessions) фильтруются по `workspace_id` из JWT. Системные методы (`get_auto_start_instances`, `get_instance_with_token`) и публичные эндпоинты (payments, bot session registration, YooMoney callback) не фильтруются — работают без JWT-контекста.
 
 ---
 
