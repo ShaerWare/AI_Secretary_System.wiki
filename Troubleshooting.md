@@ -255,6 +255,48 @@ docker compose restart orchestrator
 
 Теперь все запросы к amoCRM будут идти через хост-прокси с доступом к VPN.
 
+## Docker
+
+### ModuleNotFoundError при запуске контейнера
+
+**Симптомы:**
+- Контейнер падает сразу после старта
+- Ошибка: `ModuleNotFoundError: No module named 'modules'` или `No module named 'modules.claude_code.router'`
+
+**Причина:** Директории `modules/` и `whatsapp_bot/` отсутствуют в Docker образе — не прописаны в `COPY` инструкциях Dockerfile.
+
+**Решение:** Убедитесь, что в Dockerfile (в обоих стадиях — GPU и CPU) есть строки:
+
+```dockerfile
+COPY modules/ ./modules/
+COPY whatsapp_bot/ ./whatsapp_bot/
+```
+
+После добавления пересоберите образ:
+
+```bash
+docker compose up -d --build
+```
+
+### CPU build: openai-whisper не собирается
+
+**Симптомы:**
+- `pip install` падает с `ModuleNotFoundError: No module named 'pkg_resources'`
+- Ошибка при сборке Docker образа в CPU stage
+
+**Причина:** Пакет `openai-whisper` несовместим с новыми версиями setuptools в Docker CPU образе.
+
+**Решение:** В CPU стадии Dockerfile замените строку установки requirements:
+
+```dockerfile
+# Вместо:
+&& pip install -r requirements.txt
+# Используйте:
+&& grep -v whisper requirements.txt > /tmp/req-cpu.txt && pip install -r /tmp/req-cpu.txt
+```
+
+Whisper не нужен в CPU режиме — используется Vosk для STT.
+
 ## Общие проблемы
 
 ### Vosk модель не найдена
