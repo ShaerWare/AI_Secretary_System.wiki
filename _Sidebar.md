@@ -37,6 +37,7 @@
 * [[Settings]]
 * [[Backup]]
 * [[Wiki-RAG]]
+* [[Agentic-RAG]]
 * [[Deployment-Profiles]]
 
 ### Интеграции

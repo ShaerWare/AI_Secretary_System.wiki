@@ -385,4 +385,6 @@ TF_norm(t, d) = (tf × (k1 + 1)) / (tf + k1 × (1 - b + b × |d| / avg_dl))
 
 ---
 
-← [[FAQ]] | [[Personas]] →
+← [[FAQ]] | [[Agentic-RAG]] | [[Personas]] →
+
+**См. также:** [[Agentic-RAG]] — режим, в котором LLM сам решает когда и что искать в базе знаний (tool calling).
