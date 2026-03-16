@@ -121,7 +121,7 @@ SQLite WAL-режим с `busy_timeout=5000` обрабатывает больш
 
 SQLite не возвращает место на диск после удалений. `VACUUM` пересобирает файл БД, освобождая неиспользуемое пространство.
 
-- **Расписание**: background task в `orchestrator.py` — первый запуск через 24 часа, затем каждые 7 дней
+- **Расписание**: `TaskRegistry` task `periodic-vacuum` (`modules/core/maintenance.py`) — первый запуск через 24 часа, затем каждые 7 дней
 - **Реализация**: `db/database.py:run_vacuum()` через `AUTOCOMMIT` isolation (VACUUM нельзя выполнять в транзакции)
 - **Лог**: `"Database VACUUM completed in X.Xms"`
 

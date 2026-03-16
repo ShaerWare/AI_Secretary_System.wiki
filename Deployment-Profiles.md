@@ -57,7 +57,7 @@ curl -s http://localhost:8002/admin/deployment-mode
 
 ## Что отключается в Cloud-режиме
 
-### Backend (orchestrator.py)
+### Backend (orchestrator.py + modules/*/startup.py)
 
 **Роутеры, которые НЕ регистрируются:**
 - `services.router` — управление vLLM (start/stop/restart)

@@ -15,7 +15,7 @@
 
 ## 1. RAG — индексация базы знаний
 
-При старте оркестратора (`orchestrator.py`) создаётся `WikiRAGService`:
+При старте оркестратора (`modules/knowledge/startup.py:init_wiki_rag()`) создаётся `WikiRAGService`:
 
 ```
 WikiRAGService(Path("wiki-pages"))
@@ -193,7 +193,7 @@ Quiz: тип проекта → описание → бизнес-цель → �
 
 ### Публичный виджет (без авторизации)
 
-Эндпоинт: `POST /widget/chat/session/{id}/stream` (`orchestrator.py`)
+Эндпоинт: `POST /widget/chat/session/{id}/stream` (`modules/channels/widget/router_public.py`)
 
 ```
 Сообщение в виджете

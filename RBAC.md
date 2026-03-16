@@ -524,7 +524,7 @@ Inline-скрипт Service Worker вынесен из `admin/index.html` в `ad
 |-------|---------------|----------|-------------|
 | Telegram | `TelegramSessionService.set_session()` в `modules/channels/telegram/service.py` | `telegram` | chat_id |
 | WhatsApp | `handle_text_message()` в `whatsapp_bot/handlers/messages.py` | `whatsapp` | phone (E.164) |
-| Widget | `widget_create_session()` в `orchestrator.py` | `widget` | session_id |
+| Widget | `widget_create_session()` в `modules/channels/widget/router_public.py` | `widget` | session_id |
 
 **Таблица `user_identities`:**
 
@@ -824,7 +824,7 @@ function isVisible(item: { module?: string; minLevel?: string; localOnly?: boole
 - **Кеши**: `PermissionsCache` (role_name → permissions), `MemberRoleCache` ((user_id, workspace_id) → role_name) в `auth_manager.py`
 - **JWT**: `TokenPayload.workspace_id` (default 1), `User.workspace_id` — передаётся в `create_access_token()` и `create_session()`
 - **Роутер**: `app/routers/roles.py` (5 CRUD-эндпоинтов, все `require_permission("users", "manage")`)
-- **Сидирование**: `_seed_system_roles()` + `_seed_default_workspace()` в `orchestrator.py` (идемпотентно, при старте)
+- **Сидирование**: `seed_system_roles()` + `seed_default_workspace()` в `modules/core/startup.py` (идемпотентно, при старте)
 - **Миграции**: `20260222_0003_create_roles_permissions.py` (roles), `20260223_0005_add_workspaces.py` (workspaces, workspace_members, workspace_invites, user_sessions.workspace_id), `20260223_0006_add_workspace_id_to_resources.py` (workspace_id на 13 ресурсных таблицах), `20260223_0007_add_user_identities.py` (user_identities, users.username/password_hash nullable, users.email)
 
 ### Проверка прав
