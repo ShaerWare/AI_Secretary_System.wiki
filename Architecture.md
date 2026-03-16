@@ -614,6 +614,30 @@ from modules.kanban.service import kanban_service as async_kanban_manager
 
 **Результат:** orchestrator.py: 1121 → 1030 строк (−91). Удалены `asyncio`, `datetime`, `timedelta` из импортов.
 
+### Phase 4.7a: Startup helpers → modules/*/startup.py + graceful shutdown
+
+> **Статус:** реализовано (PR [#583](https://github.com/ShaerWare/AI_Secretary_System/pull/583), issue [#580](https://github.com/ShaerWare/AI_Secretary_System/issues/580))
+
+Извлечение 8 helper-функций из `orchestrator.py` в доменные `startup.py` модули + добавление graceful shutdown.
+
+**Новые файлы:**
+
+| Файл | Функции |
+|------|---------|
+| `modules/core/startup.py` | `seed_system_roles()`, `seed_default_workspace()` |
+| `modules/llm/startup.py` | `get_or_create_default_gemini_provider()`, `auto_start_bridge()` |
+| `modules/channels/telegram/startup.py` | `auto_start_bots()` |
+| `modules/channels/whatsapp/startup.py` | `auto_start_bots()` |
+| `modules/knowledge/startup.py` | `reload_llm_faq(container)` |
+| `modules/speech/startup.py` | `reload_voice_presets(container)` |
+
+**Ключевые решения:**
+- `reload_llm_faq` и `reload_voice_presets` принимают `container` как аргумент (вместо глобальных переменных), вызываются после заполнения контейнера
+- Graceful shutdown в `shutdown_event()`: `multi_bot_manager.stop_all()`, `whatsapp_manager.stop_all()`, `bridge_manager.stop()` — каждый в try/except
+- 5 неиспользуемых импортов удалены из `db.integration`
+
+**Результат:** orchestrator.py: 1030 → 805 строк (−225, −22%).
+
 ---
 
 ## Тесты
@@ -643,7 +667,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 | **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ✅ Завершена |
 | **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
-| **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | 🔄 4.1 ✅ 4.2 ✅ 4.3 ✅ 4.4 ✅ 4.5 ✅ 4.6 ✅ |
+| **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | 🔄 4.1 ✅ 4.2 ✅ 4.3 ✅ 4.4 ✅ 4.5 ✅ 4.6 ✅ 4.7a ✅ |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ⏳ |
 | **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
 
