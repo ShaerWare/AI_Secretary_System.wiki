@@ -638,6 +638,32 @@ from modules.kanban.service import kanban_service as async_kanban_manager
 
 **Результат:** orchestrator.py: 1030 → 805 строк (−225, −22%).
 
+### Phase 4.7b: Модульная инициализация сервисов + удаление глобалов
+
+> **Статус:** реализовано (PR [#585](https://github.com/ShaerWare/AI_Secretary_System/pull/585), issue [#581](https://github.com/ShaerWare/AI_Secretary_System/issues/581))
+
+Вынос всей inline-инициализации сервисов из `startup_event()` в доменные startup-модули. Удаление 8 глобальных переменных — `ServiceContainer` стал единственным источником правды.
+
+**Новые/расширенные файлы:**
+
+| Файл | Функции |
+|------|---------|
+| `modules/speech/startup.py` | `init_tts_services(deployment_mode)`, `init_stt_service()`, `init_streaming_tts_manager()` |
+| `modules/llm/startup.py` | `init_llm_service(llm_backend)` → (service, backend), `create_llm_switch_callback(container)` |
+| `modules/knowledge/startup.py` | `init_wiki_rag(container, deployment_mode, task_registry)` |
+| `modules/core/startup.py` | `init_internet_monitor(container, deployment_mode)`, `check_legacy_files()`, `graceful_shutdown()` |
+| `modules/telephony/startup.py` | `init_gsm_services(container, deployment_mode)` |
+
+**Ключевые решения:**
+- `_switch_llm` callback переделан в фабрику замыканий `create_llm_switch_callback(container)` — записывает только в `container.llm_service` и `os.environ["LLM_BACKEND"]`, глобальные переменные не используются
+- Optional imports (`VLLM_AVAILABLE`, `PIPER_AVAILABLE`, `XTTS_AVAILABLE`, `OPENVOICE_AVAILABLE`) перенесены в соответствующие domain startup модули
+- `init_tts_services()` возвращает dict с ключами, совпадающими с атрибутами `ServiceContainer`
+- `init_llm_service()` возвращает кортеж `(service, updated_backend)` для обновления `os.environ`
+
+**Удалённые глобальные переменные:** `voice_service`, `anna_voice_service`, `piper_service`, `openvoice_service`, `stt_service`, `llm_service`, `streaming_tts_manager`, `current_voice_config`.
+
+**Результат:** orchestrator.py: 805 → 321 строку (−60%). Чистый wiring: импорты, middleware, регистрация роутеров, вызовы доменных init-функций, static files.
+
 ---
 
 ## Тесты
@@ -667,7 +693,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 | **1** | Разделение `db/models.py` → доменные модули | [#491](https://github.com/ShaerWare/AI_Secretary_System/issues/491) | ✅ Завершена |
 | **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
-| **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | 🔄 4.1 ✅ 4.2 ✅ 4.3 ✅ 4.4 ✅ 4.5 ✅ 4.6 ✅ 4.7a ✅ |
+| **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ⏳ |
 | **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
 
