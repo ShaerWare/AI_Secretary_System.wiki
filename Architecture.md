@@ -61,8 +61,8 @@
 
 ```
 modules/core/
-├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked, DatasetSynced
-├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked, DatasetSynced)
+├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked
+├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked)
 ├── tasks.py         ← TaskRegistry + TaskInfo
 ├── health.py        ← HealthRegistry + HealthStatus
 ├── startup.py       ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown
@@ -72,7 +72,7 @@ modules/core/
 ### Импорт
 
 ```python
-from modules.core import EventBus, BaseEvent, TaskRegistry, TaskInfo, HealthRegistry, HealthStatus, DatasetSynced
+from modules.core import EventBus, BaseEvent, TaskRegistry, TaskInfo, HealthRegistry, HealthStatus
 ```
 
 ---
@@ -118,8 +118,8 @@ await bus.publish(UserCreated(user_id=42, username="alice"))
 **Инфраструктура (Phase 5.1):**
 
 - **Singleton:** `ServiceContainer.event_bus` (`app/dependencies.py`) — доступен через `get_container().event_bus`
-- **Подписки:** регистрируются в `setup_event_subscriptions()` (`modules/core/startup.py`), вызывается при старте до инициализации сервисов. Делегирует в `setup_llm_event_subscriptions()` (`modules/llm/startup.py`) и `setup_knowledge_event_subscriptions()` (`modules/knowledge/startup.py`)
-- **Каноническое место для событий:** `modules/core/events.py` (core/cross-domain events) и `modules/{domain}/events.py` (domain events)
+- **Подписки:** регистрируются в `setup_event_subscriptions()` (`modules/core/startup.py`), вызывается при старте до инициализации сервисов
+- **Каноническое место для событий:** `modules/core/events.py` (core events) и `modules/{domain}/events.py` (domain events)
 
 **Действующие события:**
 
@@ -739,50 +739,14 @@ class KnowledgeUpdated(BaseEvent):
 - `/reload` и `/test` endpoints по-прежнему читают `container.llm_service` напрямую (view-layer, не coupling)
 - Event generic — в будущем wiki/collection updates могут переиспользовать `KnowledgeUpdated`
 
-### Phase 5.3: DatasetSynced event — CRM/ecommerce/kanban → Knowledge reindex
-
-> **Статус:** реализовано (PR [#627](https://github.com/ShaerWare/AI_Secretary_System/pull/627), issue [#619](https://github.com/ShaerWare/AI_Secretary_System/issues/619))
-
-Развязка доменов `crm`, `ecommerce`, `kanban` от `knowledge`: после синхронизации данных (CRM pipeline, WooCommerce products, Kanban tasks) домен-источник готовит markdown-файлы на диск и публикует `DatasetSynced` событие. Knowledge-домен подписывается и сам управляет коллекциями, документами и RAG-индексом.
-
-**Событие** определено в `modules/core/events.py` (cross-domain):
-
-```python
-@dataclass
-class DatasetSynced(BaseEvent):
-    source: str = ""              # "amocrm" | "woocommerce" | "kanban"
-    collection_slug: str = ""
-    action: str = ""              # "synced" | "cleared"
-    collection_name: str = ""     # для auto-creation
-    collection_description: str = ""
-    base_dir: str = ""            # каталог с файлами
-    documents: list = field(...)  # [{filename, title, source_type, file_size_bytes, section_count}]
-    delete_collection: bool = False  # для kanban clear — удалить запись коллекции
-```
-
-| Действие | Издатель | Что делает обработчик |
-|----------|----------|----------------------|
-| `synced` | CRM `dataset-sync`, WC `run_woocommerce_sync()`, Kanban `dataset-sync` | get_or_create коллекцию, удалить старые docs, создать новые, reload RAG |
-| `cleared` | CRM `dataset-clear`, WC `dataset-clear`, Kanban `dataset-clear` | удалить docs, unload/reload RAG, опционально удалить коллекцию |
-
-**Обработчик:** `setup_knowledge_event_subscriptions()` в `modules/knowledge/startup.py`, вызывается из `setup_event_subscriptions()`.
-
-**Что убрано из CRM/ecommerce/kanban:**
-- Прямые мутирующие вызовы `knowledge_collection_service.create()`, `knowledge_doc_service.create()/delete()`, `wiki_rag.reload_collection()/unload_collection()`
-- Read-only вызовы (`dataset-status` endpoints) **оставлены** — чтение не создаёт проблемного coupling
-
-**Граф зависимостей:**
-- До: `crm → knowledge`, `ecommerce → knowledge`, `kanban → knowledge`
-- После: `crm → events ← knowledge`, `ecommerce → events ← knowledge`, `kanban → events ← knowledge`
-
 ---
 
 ## Тесты
 
-39 unit-тестов для core-инфраструктуры:
+33 unit-теста для core-инфраструктуры:
 
 ```bash
-pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_knowledge_events.py tests/unit/test_dataset_synced.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
+pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_knowledge_events.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
 ```
 
 | Файл | Тестов | Что покрывает |
@@ -790,7 +754,6 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | `test_event_bus.py` | 11 | publish/subscribe, error isolation, type filtering, clear, UserRoleChanged, SessionRevoked |
 | `test_event_subscriptions.py` | 3 | setup_event_subscriptions wiring — cache invalidation + session revocation via events |
 | `test_knowledge_events.py` | 3 | KnowledgeUpdated → FAQ reload, non-faq ignored, event fields |
-| `test_dataset_synced.py` | 6 | DatasetSynced → collection create/reuse, doc CRUD, RAG reload, clear, delete_collection, noop on missing |
 | `test_task_registry.py` | 8 | periodic/one-shot, cancel, errors, initial_delay, list |
 | `test_health_registry.py` | 8 | aggregation (ok/degraded/error), timeout, exceptions |
 
@@ -808,7 +771,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
-| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | 🔄 5.1 ✅ 5.2 ✅ 5.3 ✅ |
+| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | 🔄 5.1 ✅ 5.2 ✅ |
 | **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
 
 ### Ключевые ограничения
