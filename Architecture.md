@@ -61,10 +61,12 @@
 
 ```
 modules/core/
-├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry
-├── events.py        ← EventBus + BaseEvent
+├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked
+├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked)
 ├── tasks.py         ← TaskRegistry + TaskInfo
-└── health.py        ← HealthRegistry + HealthStatus
+├── health.py        ← HealthRegistry + HealthStatus
+├── startup.py       ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown
+└── internet_monitor.py  ← InternetMonitor (imports events from events.py)
 ```
 
 ### Импорт
@@ -112,6 +114,20 @@ async def on_user_created(event: UserCreated):
 bus.subscribe(UserCreated, on_user_created)
 await bus.publish(UserCreated(user_id=42, username="alice"))
 ```
+
+**Инфраструктура (Phase 5.1):**
+
+- **Singleton:** `ServiceContainer.event_bus` (`app/dependencies.py`) — доступен через `get_container().event_bus`
+- **Подписки:** регистрируются в `setup_event_subscriptions()` (`modules/core/startup.py`), вызывается при старте до инициализации сервисов
+- **Каноническое место для событий:** `modules/core/events.py` (core events) и `modules/{domain}/events.py` (domain events)
+
+**Действующие события:**
+
+| Событие | Файл | Издатель | Подписчик |
+|---------|------|----------|-----------|
+| `InternetStatusChanged` | `modules/core/events.py` | `InternetMonitor` | — (GSM, future) |
+| `UserRoleChanged` | `modules/core/events.py` | `WorkspaceService.update_member_role()` | `on_user_role_changed` → cache invalidation + session revocation |
+| `SessionRevoked` | `modules/core/events.py` | `UserService` (password/role/deactivation), `WorkspaceService.remove_member()` | `on_session_revoked` → cache invalidation + session revocation |
 
 ---
 
@@ -666,17 +682,51 @@ from modules.kanban.service import kanban_service as async_kanban_manager
 
 ---
 
+## Phase 5: EventBus-события
+
+### Phase 5.1: Инфраструктура EventBus + UserRoleChanged / SessionRevoked
+
+> **Статус:** реализовано (PR [#623](https://github.com/ShaerWare/AI_Secretary_System/pull/623), issue [#617](https://github.com/ShaerWare/AI_Secretary_System/issues/617))
+
+Первая реализация EventBus-паттерна в продакшене: инфраструктура (singleton в контейнере, setup_event_subscriptions) + два реальных события.
+
+**Инфраструктура:**
+- `event_bus: EventBus` добавлен в `ServiceContainer` (`app/dependencies.py`)
+- `setup_event_subscriptions(event_bus)` в `modules/core/startup.py` — вызывается в `orchestrator.py` startup, регистрирует обработчики
+- `InternetMonitor` теперь получает `container.event_bus` (раньше `None`)
+- `ConnectivityStatus` и `InternetStatusChanged` перенесены из `internet_monitor.py` в `modules/core/events.py`
+
+**События:**
+
+| Событие | Издатель | Обработчик |
+|---------|----------|------------|
+| `UserRoleChanged` | `WorkspaceService.update_member_role()` | `_member_role_cache.invalidate_user()` + `revoke_all_user_sessions()` |
+| `SessionRevoked` | `UserService.update_password()`, `set_role()`, `set_active()`, `WorkspaceService.remove_member()` | `_member_role_cache.invalidate_user()` + `revoke_all_user_sessions()` |
+
+**Что убрано:**
+- Прямые вызовы `_member_role_cache.invalidate_user()` и `revoke_all_user_sessions()` из `router_workspace.py`
+- Прямой вызов `auth_manager.revoke_all_user_sessions()` из `UserService._revoke_user_sessions()`
+- Метод `UserService._revoke_user_sessions()` заменён на `_publish_session_revoked()`
+
+**Конвенция для следующих Phase 5.x:**
+- События определяются в `modules/{domain}/events.py` (или `modules/core/events.py` для core)
+- Подписки регистрируются в `setup_events()` функции в `startup.py` домена
+- Издатель получает bus через `get_container().event_bus` (lazy import)
+
+---
+
 ## Тесты
 
-24 unit-теста для core-инфраструктуры:
+30 unit-тестов для core-инфраструктуры:
 
 ```bash
-pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
+pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
 ```
 
 | Файл | Тестов | Что покрывает |
 |------|--------|---------------|
-| `test_event_bus.py` | 8 | publish/subscribe, error isolation, type filtering, clear |
+| `test_event_bus.py` | 11 | publish/subscribe, error isolation, type filtering, clear, UserRoleChanged, SessionRevoked |
+| `test_event_subscriptions.py` | 3 | setup_event_subscriptions wiring — cache invalidation + session revocation via events |
 | `test_task_registry.py` | 8 | periodic/one-shot, cancel, errors, initial_delay, list |
 | `test_health_registry.py` | 8 | aggregation (ok/degraded/error), timeout, exceptions |
 
@@ -694,7 +744,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_task_registry.py tests/unit/
 | **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
-| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ⏳ |
+| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | 🔄 5.1 ✅ |
 | **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
 
 ### Ключевые ограничения
