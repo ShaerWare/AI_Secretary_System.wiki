@@ -62,10 +62,10 @@
 ```
 modules/core/
 ├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked
-├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked)
+├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked, DatasetSynced)
 ├── tasks.py         ← TaskRegistry + TaskInfo
 ├── health.py        ← HealthRegistry + HealthStatus
-├── startup.py       ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown
+├── startup.py       ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown (delegates to domain setup_*_event_subscriptions)
 └── internet_monitor.py  ← InternetMonitor (imports events from events.py)
 ```
 
@@ -128,6 +128,11 @@ await bus.publish(UserCreated(user_id=42, username="alice"))
 | `InternetStatusChanged` | `modules/core/events.py` | `InternetMonitor` | — (GSM, future) |
 | `UserRoleChanged` | `modules/core/events.py` | `WorkspaceService.update_member_role()` | `on_user_role_changed` → cache invalidation + session revocation |
 | `SessionRevoked` | `modules/core/events.py` | `UserService` (password/role/deactivation), `WorkspaceService.remove_member()` | `on_session_revoked` → cache invalidation + session revocation |
+| `DatasetSynced` | `modules/core/events.py` | CRM/ecommerce/kanban роутеры | `setup_knowledge_event_subscriptions()` → создание коллекции + документов + reload RAG |
+| `KnowledgeUpdated` | `modules/knowledge/events.py` | FAQ CRUD в `router_faq.py` | `setup_llm_event_subscriptions()` → reload FAQ cache |
+| `WidgetSessionCreated` | `modules/channels/widget/events.py` | `widget/router_public.py` (первое сообщение) | `setup_crm_event_subscriptions()` → создание лида amoCRM |
+| `WidgetMessageSent` | `modules/channels/widget/events.py` | `widget/router_public.py` (каждый ответ) | `setup_crm_event_subscriptions()` → заметка в лиде amoCRM |
+| `WidgetContactSubmitted` | `modules/channels/widget/events.py` | `widget/router_public.py` (форма контактов) | `setup_crm_event_subscriptions()` → контакт + привязка к лиду amoCRM |
 
 ---
 
@@ -739,14 +744,84 @@ class KnowledgeUpdated(BaseEvent):
 - `/reload` и `/test` endpoints по-прежнему читают `container.llm_service` напрямую (view-layer, не coupling)
 - Event generic — в будущем wiki/collection updates могут переиспользовать `KnowledgeUpdated`
 
+### Phase 5.3: DatasetSynced — развязка CRM/ecommerce/kanban от knowledge
+
+> **Статус:** реализовано (PR [#627](https://github.com/ShaerWare/AI_Secretary_System/pull/627), issue [#619](https://github.com/ShaerWare/AI_Secretary_System/issues/619))
+
+Новое событие `DatasetSynced` в `modules/core/events.py` развязывает CRM, ecommerce и kanban от knowledge-домена.
+
+```python
+@dataclass
+class DatasetSynced(BaseEvent):
+    dataset_name: str = ""
+    file_path: str = ""
+    record_count: int = 0
+    source_module: str = ""
+```
+
+| Событие | Издатель | Обработчик |
+|---------|----------|------------|
+| `DatasetSynced` | `modules/crm/router.py`, `modules/ecommerce/router.py`, `modules/ecommerce/sync.py`, `modules/kanban/router.py` | `setup_knowledge_event_subscriptions()` → создание коллекции, документов, reload RAG |
+| `DatasetCleared` (= DatasetSynced с `record_count=0`) | те же роутеры (clear endpoints) | `setup_knowledge_event_subscriptions()` → удаление документов/коллекции, reload RAG |
+
+**Ключевые решения:**
+- Издатели сохраняют файл на диск и публикуют событие — knowledge-обработчик забирает файл
+- `DatasetCleared` — тот же `DatasetSynced` с `record_count=0` и пустым `file_path`
+- Knowledge handler в `modules/knowledge/startup.py` — создаёт коллекцию, парсит файл, создаёт документы
+
+### Phase 5.4: Widget → CRM events (WidgetSessionCreated, WidgetMessageSent, WidgetContactSubmitted)
+
+> **Статус:** реализовано (PR [#629](https://github.com/ShaerWare/AI_Secretary_System/pull/629), issue [#620](https://github.com/ShaerWare/AI_Secretary_System/issues/620))
+
+Вся amoCRM-логика (~150 строк) перенесена из `widget/router_public.py` в CRM-домен. Виджет теперь публикует 3 события; CRM подписывается и реагирует.
+
+**Новый файл:** `modules/channels/widget/events.py`
+
+```python
+@dataclass
+class WidgetSessionCreated(BaseEvent):
+    session_id: str = ""
+    first_message: str = ""
+    visitor_metadata: dict = field(default_factory=dict)
+
+@dataclass
+class WidgetMessageSent(BaseEvent):
+    session_id: str = ""
+    lead_id: int = 0
+    user_message: str = ""
+    assistant_response: str = ""
+
+@dataclass
+class WidgetContactSubmitted(BaseEvent):
+    session_id: str = ""
+    contact_name: str = ""
+    phone: str = ""
+    email: str = ""
+    visitor_metadata: dict = field(default_factory=dict)
+```
+
+**Обработчик:** `setup_crm_event_subscriptions()` в `modules/crm/startup.py`
+
+| Событие | Издатель | Обработчик |
+|---------|----------|------------|
+| `WidgetSessionCreated` | `widget/router_public.py` (первое сообщение, fire-and-forget через `asyncio.create_task`) | Создание лида amoCRM + заметка с metadata (IP, UTM, referrer) |
+| `WidgetMessageSent` | `widget/router_public.py` (после каждого ответа AI, fire-and-forget) | Добавление заметки к лиду (user + AI текст) |
+| `WidgetContactSubmitted` | `widget/router_public.py` (форма контактов, `await`) | Создание контакта amoCRM + привязка к лиду (или создание нового лида) |
+
+**Ключевые решения:**
+- `WidgetSessionCreated` и `WidgetMessageSent` публикуются через `asyncio.create_task()` (fire-and-forget) — не блокируют SSE-стрим
+- `WidgetContactSubmitted` публикуется через `await` — синхронно, но endpoint возвращает `{"ok": True}` без CRM-статуса
+- CRM-обработчики используют lazy import `from app.services import amocrm_service` и оборачивают всё в try/except
+- Удалены: `_save_amocrm_lead_id()`, `_widget_create_amocrm_lead()`, `_widget_add_note_to_lead()` из router_public.py
+
 ---
 
 ## Тесты
 
-33 unit-теста для core-инфраструктуры:
+49 unit-тестов для core-инфраструктуры:
 
 ```bash
-pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_knowledge_events.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
+pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_knowledge_events.py tests/unit/test_dataset_synced.py tests/unit/test_widget_crm_events.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
 ```
 
 | Файл | Тестов | Что покрывает |
@@ -754,6 +829,8 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | `test_event_bus.py` | 11 | publish/subscribe, error isolation, type filtering, clear, UserRoleChanged, SessionRevoked |
 | `test_event_subscriptions.py` | 3 | setup_event_subscriptions wiring — cache invalidation + session revocation via events |
 | `test_knowledge_events.py` | 3 | KnowledgeUpdated → FAQ reload, non-faq ignored, event fields |
+| `test_dataset_synced.py` | 6 | DatasetSynced → collection + docs, reuse collection, DatasetCleared, event fields |
+| `test_widget_crm_events.py` | 7 | WidgetSessionCreated → lead, skip disabled, skip no config, note, contact+link, contact+new lead, event fields |
 | `test_task_registry.py` | 8 | periodic/one-shot, cancel, errors, initial_delay, list |
 | `test_health_registry.py` | 8 | aggregation (ok/degraded/error), timeout, exceptions |
 
@@ -771,7 +848,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
-| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | 🔄 5.1 ✅ 5.2 ✅ |
+| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | 🔄 5.1 ✅ 5.2 ✅ 5.3 ✅ 5.4 ✅ |
 | **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
 
 ### Ключевые ограничения
