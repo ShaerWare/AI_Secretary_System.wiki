@@ -64,6 +64,23 @@ Fallback: если nvidia-smi недоступен, данные берутся 
 | **Type** | Файловая система (ext4, xfs) |
 | **Usage** | Total / Used / Free (GB) + процент |
 
+## Bot Process Watcher
+
+Система автоматически отслеживает состояние бот-процессов (Telegram, WhatsApp) через периодический task `bot-process-watcher` (интервал 30с, регистрируется в `TaskRegistry`).
+
+| Параметр | Значение |
+|----------|----------|
+| **Интервал проверки** | 30 секунд |
+| **Initial delay** | 15 секунд |
+| **Max auto-restart** | 3 попытки |
+| **Backoff** | 10с → 20с → 30с |
+| **Сброс счётчика** | После uptime > 60с |
+
+При обнаружении завершённого процесса публикуется `BotProcessDied` через EventBus:
+- **Аудит** — запись `process_died` с exit_code и uptime (см. [[Audit#process_died]])
+- **Auto-restart** — перезапуск при crash (exit_code ≠ 0) с backoff
+- **Graceful stop** (exit_code = 0) — только логирование, без перезапуска
+
 ## Docker контейнеры
 
 Если Docker доступен — таблица всех контейнеров:
