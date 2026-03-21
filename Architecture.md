@@ -61,8 +61,8 @@
 
 ```
 modules/core/
-├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked
-├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked, DatasetSynced)
+├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked, ConfigChanged
+├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked, DatasetSynced, ConfigChanged)
 ├── tasks.py         ← TaskRegistry + TaskInfo
 ├── health.py        ← HealthRegistry + HealthStatus
 ├── startup.py       ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown (delegates to domain setup_*_event_subscriptions)
@@ -133,6 +133,8 @@ await bus.publish(UserCreated(user_id=42, username="alice"))
 | `WidgetSessionCreated` | `modules/channels/widget/events.py` | `widget/router_public.py` (первое сообщение) | `setup_crm_event_subscriptions()` → создание лида amoCRM |
 | `WidgetMessageSent` | `modules/channels/widget/events.py` | `widget/router_public.py` (каждый ответ) | `setup_crm_event_subscriptions()` → заметка в лиде amoCRM |
 | `WidgetContactSubmitted` | `modules/channels/widget/events.py` | `widget/router_public.py` (форма контактов) | `setup_crm_event_subscriptions()` → контакт + привязка к лиду amoCRM |
+| `BotProcessDied` | `modules/channels/events.py` | `watch_bot_processes()` (periodic task, 30с) | `setup_channel_event_subscriptions()` → аудит + auto-restart с backoff |
+| `ConfigChanged` | `modules/core/events.py` | `ConfigService.set()`, `set_telegram()`, `set_widget()` | `on_config_changed` → аудит-лог изменения конфига |
 
 ---
 
@@ -814,14 +816,60 @@ class WidgetContactSubmitted(BaseEvent):
 - CRM-обработчики используют lazy import `from app.services import amocrm_service` и оборачивают всё в try/except
 - Удалены: `_save_amocrm_lead_id()`, `_widget_create_amocrm_lead()`, `_widget_add_note_to_lead()` из router_public.py
 
+### Phase 5.5: BotProcessDied — process watcher + auto-restart
+
+> **Статус:** реализовано (PR [#633](https://github.com/ShaerWare/AI_Secretary_System/pull/633), issue [#621](https://github.com/ShaerWare/AI_Secretary_System/issues/621))
+
+Новый функционал — периодический watcher-task обнаруживает завершённые бот-процессы и реагирует через EventBus.
+
+**Новый файл:** `modules/channels/events.py`
+
+```python
+@dataclass
+class BotProcessDied(BaseEvent):
+    channel: str = ""          # "telegram" | "whatsapp"
+    instance_id: str = ""
+    exit_code: int | None = None
+    uptime_seconds: float = 0.0
+```
+
+| Компонент | Описание |
+|-----------|----------|
+| **Watcher** | `watch_bot_processes()` в `modules/channels/startup.py`, TaskRegistry interval=30s |
+| **Аудит** | `_audit_bot_death()` → `AuditService.log(action="process_died")` |
+| **Auto-restart** | `_auto_restart_bot()` — backoff 10/20/30с, max 3 попытки, сброс при uptime > 60с |
+| **Graceful stop** | exit_code=0 → только логирование, перезапуск не запускается |
+
+### Phase 5.6: ConfigChanged — runtime config propagation
+
+> **Статус:** реализовано (PR [#634](https://github.com/ShaerWare/AI_Secretary_System/pull/634), issue [#622](https://github.com/ShaerWare/AI_Secretary_System/issues/622))
+
+При изменении глобального конфига через `ConfigService` публикуется `ConfigChanged`, подписчики применяют настройки без рестарта.
+
+```python
+@dataclass
+class ConfigChanged(BaseEvent):
+    key: str = ""
+    value: Any = None
+    previous_value: Any = None
+    namespace: str = ""  # первый сегмент ключа: "widget", "telegram", "tts"
+```
+
+| Компонент | Описание |
+|-----------|----------|
+| **Publisher** | `ConfigService.set()`, `set_telegram()`, `set_widget()` — после `session.commit()` |
+| **Namespace** | Производный из ключа (`widget.colors.primary` → `widget`) для фильтрации |
+| **Аудит** | `on_config_changed` → `AuditService.log(action="config_changed")` с previous/new value |
+| **Область** | Только глобальная таблица `config`. Инстанс-настройки (telegram_instances, widget_instances) — через доменные API |
+
 ---
 
 ## Тесты
 
-49 unit-тестов для core-инфраструктуры:
+Unit-тесты для core-инфраструктуры и EventBus-событий:
 
 ```bash
-pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_knowledge_events.py tests/unit/test_dataset_synced.py tests/unit/test_widget_crm_events.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
+pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests/unit/test_knowledge_events.py tests/unit/test_dataset_synced.py tests/unit/test_widget_crm_events.py tests/unit/test_bot_process_watcher.py tests/unit/test_config_changed.py tests/unit/test_task_registry.py tests/unit/test_health_registry.py -v
 ```
 
 | Файл | Тестов | Что покрывает |
@@ -831,6 +879,8 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | `test_knowledge_events.py` | 3 | KnowledgeUpdated → FAQ reload, non-faq ignored, event fields |
 | `test_dataset_synced.py` | 6 | DatasetSynced → collection + docs, reuse collection, DatasetCleared, event fields |
 | `test_widget_crm_events.py` | 7 | WidgetSessionCreated → lead, skip disabled, skip no config, note, contact+link, contact+new lead, event fields |
+| `test_bot_process_watcher.py` | 13 | BotProcessDied detection, audit, auto-restart, backoff, max retries, graceful skip |
+| `test_config_changed.py` | 9 | ConfigChanged fields, namespace, publish from set(), audit subscriber, idempotency, error isolation |
 | `test_task_registry.py` | 8 | periodic/one-shot, cancel, errors, initial_delay, list |
 | `test_health_registry.py` | 8 | aggregation (ok/degraded/error), timeout, exceptions |
 
@@ -848,7 +898,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **2** | Разделение `db/integration.py` → доменные сервисы + фасад | [#492](https://github.com/ShaerWare/AI_Secretary_System/issues/492) | ✅ Завершена (#501, #502, #503) |
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
-| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | 🔄 5.1 ✅ 5.2 ✅ 5.3 ✅ 5.4 ✅ |
+| **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ✅ Завершена (5.1–5.6) |
 | **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
 
 ### Ключевые ограничения
