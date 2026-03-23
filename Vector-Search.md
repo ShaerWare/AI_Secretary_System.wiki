@@ -245,6 +245,71 @@ curl -X DELETE "$URL/document/doc-1" -H "$AUTH"
 
 ### Интеграция с AI Secretary (RAG)
 
+Начиная с PR #637, Vector Search **автоматически интегрирован** в WikiRAGService как параллельный движок поиска.
+
+#### Архитектура
+
+```
+WikiRAGService.search_async() / retrieve_async()
+      │
+      ├── BM25 (всегда, sync → asyncio.to_thread)
+      ├── Embeddings (Local/Gemini/OpenAI, sync → asyncio.to_thread)
+      └── Vector Search (async HTTP → микросервис)
+      │
+      └── asyncio.gather → Merge + Deduplicate → Top-K results
+```
+
+#### Включение
+
+1. Задать переменные окружения:
+   ```bash
+   VECTOR_SEARCH_URL=http://localhost:8003  # или http://ai-secretary-vector-search:8000 в Docker
+   VECTOR_SEARCH_TOKEN=your_secret_token    # опционально
+   ```
+
+2. Запустить микросервис:
+   ```bash
+   docker compose --profile vector-search up -d
+   ```
+
+3. Перезапустить orchestrator — клиент инициализируется автоматически.
+
+4. Синхронизировать данные:
+   ```bash
+   curl -X POST http://localhost:8002/admin/wiki-rag/vector-search/sync \
+     -H "Authorization: Bearer YOUR_JWT"
+   ```
+
+#### Автоматическая синхронизация
+
+- **При старте** — фоновая задача `vector-search-sync` загружает все секции из WikiRAG
+- **При обновлении** — событие `DatasetSynced` триггерит инкрементальную синхронизацию
+- **При удалении коллекции** — группа в Vector Search удаляется автоматически
+
+#### Admin API
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| `GET` | `/admin/wiki-rag/vector-search/status` | Health + статистика подключения |
+| `POST` | `/admin/wiki-rag/vector-search/sync` | Ручная полная синхронизация |
+
+#### Health Check
+
+В ответе `/health` появляется секция `vector_search`:
+```json
+{
+  "vector_search": {
+    "status": "ok",
+    "url": "http://localhost:8003",
+    "model": "paraphrase-multilingual-mpnet-base-v2",
+    "dims": 768,
+    "collections": 3
+  }
+}
+```
+
+### Прямое использование API (без интеграции)
+
 ```python
 import httpx
 
@@ -268,9 +333,21 @@ results = httpx.post(f"{VECTOR_URL}/search", headers=AUTH, json={
 }).json()
 
 # 3. Подставить в промпт LLM
-context = "\n\n".join(r["text"] for r in results["items"])
+context = "\n\n".join(r["text"] for r in results["results"])
 prompt = f"Контекст:\n{context}\n\nВопрос: {user_question}"
 ```
+
+## Docker Compose
+
+Микросервис доступен как Docker profile:
+
+```bash
+docker compose --profile vector-search up -d   # Запуск
+docker compose --profile vector-search logs -f  # Логи
+docker compose --profile vector-search down     # Остановка
+```
+
+Сервис `vector-search` слушает на порте **8003** (маппинг `8003:8000`). Данные ChromaDB хранятся в volume `vector_search_data`.
 
 ---
 

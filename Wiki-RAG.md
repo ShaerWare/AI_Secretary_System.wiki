@@ -246,9 +246,11 @@ API: `GET /admin/wiki-rag/stats`
 ```json
 {
   "stats": {
-    "engine": "embeddings+bm25",
+    "engine": "embeddings+bm25+vector_search",
     "embedding_engine": "gemini",
     "embedding_sections": 573,
+    "vector_search_available": true,
+    "vector_search_url": "http://localhost:8003",
     "sections_indexed": 573,
     "files_indexed": 32,
     "unique_tokens": 2784,
@@ -259,6 +261,8 @@ API: `GET /admin/wiki-rag/stats`
 ```
 
 Если эмбеддинги не доступны, `"engine": "bm25"`, `"embedding_engine": null`, `"embedding_sections": 0`.
+
+Если Vector Search подключен, в `engine` добавляется `+vector_search`, и появляются поля `vector_search_available` и `vector_search_url`. См. [[Vector-Search]] для подробностей.
 
 ### Перезагрузка индекса
 
