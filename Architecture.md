@@ -61,12 +61,25 @@
 
 ```
 modules/core/
-├── __init__.py      ← реэкспорт EventBus, TaskRegistry, HealthRegistry, UserRoleChanged, SessionRevoked, ConfigChanged
-├── events.py        ← EventBus + BaseEvent + domain events (ConnectivityStatus, InternetStatusChanged, UserRoleChanged, SessionRevoked, DatasetSynced, ConfigChanged)
-├── tasks.py         ← TaskRegistry + TaskInfo
-├── health.py        ← HealthRegistry + HealthStatus
-├── startup.py       ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown (delegates to domain setup_*_event_subscriptions)
-└── internet_monitor.py  ← InternetMonitor (imports events from events.py)
+├── __init__.py          ← реэкспорт EventBus, TaskRegistry, HealthRegistry, ConfigChanged, etc.
+├── events.py            ← EventBus + BaseEvent + domain events
+├── tasks.py             ← TaskRegistry + TaskInfo
+├── health.py            ← HealthRegistry + HealthStatus
+├── startup.py           ← seed, setup_event_subscriptions(), init_internet_monitor, graceful_shutdown
+├── internet_monitor.py  ← InternetMonitor
+├── protocols.py         ← AuthService Protocol (target contract)
+└── schemas.py           ← UserInfo, LoginResult, TokenInfo, RoleInfo, WorkspaceInfo, etc.
+```
+
+Аналогичные `protocols.py` и `schemas.py` в каждом домене:
+
+```
+modules/knowledge/protocols.py  ← KnowledgeService Protocol
+modules/knowledge/schemas.py    ← SearchResult, CollectionInfo, DocumentInfo, SyncResult, FAQEntryInfo
+modules/llm/protocols.py        ← LLMService Protocol
+modules/llm/schemas.py          ← LLMConfig, ProviderInfo, StreamChunk, ToolCall, TokenUsage
+modules/chat/protocols.py       ← ChatService Protocol
+modules/chat/schemas.py         ← SessionInfo, MessageInfo, ShareInfo, StreamChunk
 ```
 
 ### Импорт
@@ -864,6 +877,41 @@ class ConfigChanged(BaseEvent):
 
 ---
 
+## Phase 6: Protocol interfaces
+
+> **Статус:** реализовано (PR [#640](https://github.com/ShaerWare/AI_Secretary_System/pull/640), issue [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496))
+
+Protocol-классы описывают **идеальные** (целевые) контракты сервисов — архитектурный north star. Текущие реализации пока не соответствуют Protocol-ам; приведение к ним — задача Phase 7 (#641).
+
+TypedDict-схемы описывают **идеальные** формы данных (не текущие `to_dict()`). Обратно совместимы с `dict` — существующий код `session["id"]` продолжает работать.
+
+### Protocol-ы
+
+| Protocol | Файл | Ключевые методы |
+|----------|------|-----------------|
+| **KnowledgeService** | `modules/knowledge/protocols.py` | `search()`, `retrieve_context()`, `get_collections()`, `sync_documents()`, `find_faq_answer()` |
+| **LLMService** | `modules/llm/protocols.py` | `generate()`, `stream()`, `resolve_backend()`, `list_providers()` |
+| **ChatService** | `modules/chat/protocols.py` | `create_session()`, `send_message()`, `stream_message()`, `get_history()`, `share_session()` |
+| **AuthService** | `modules/core/protocols.py` | `authenticate()`, `validate_token()`, `get_permissions()`, `has_permission()`, `get_roles()` |
+
+### TypedDict-схемы
+
+| Домен | Файл | Типы |
+|-------|------|------|
+| Knowledge | `modules/knowledge/schemas.py` | `SearchResult`, `CollectionInfo`, `DocumentInfo`, `SyncResult`, `FAQEntryInfo` |
+| LLM | `modules/llm/schemas.py` | `LLMConfig`, `ProviderInfo`, `LLMParams`, `StreamChunk`, `ToolCall`, `TokenUsage` |
+| Chat | `modules/chat/schemas.py` | `SessionInfo`, `SessionSummary`, `MessageInfo`, `StreamChunk`, `ShareInfo` |
+| Core | `modules/core/schemas.py` | `UserInfo`, `TokenInfo`, `LoginResult`, `PermissionMap`, `RoleInfo`, `WorkspaceInfo`, `WorkspaceMemberInfo` |
+
+### Конвенции
+
+- Все Protocol-ы помечены `@runtime_checkable` для поддержки `isinstance()`
+- Импорты schema-типов в Protocol-файлах — через `TYPE_CHECKING` блок (требование ruff TCH)
+- Все методы Protocol-ов — `async`
+- `total=False` на LLMConfig и StreamChunk (все поля опциональны)
+
+---
+
 ## Тесты
 
 Unit-тесты для core-инфраструктуры и EventBus-событий:
@@ -883,6 +931,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | `test_config_changed.py` | 9 | ConfigChanged fields, namespace, publish from set(), audit subscriber, idempotency, error isolation |
 | `test_task_registry.py` | 8 | periodic/one-shot, cancel, errors, initial_delay, list |
 | `test_health_registry.py` | 8 | aggregation (ok/degraded/error), timeout, exceptions |
+| `test_protocols.py` | 28 | TypedDict schema construction, Protocol importability, method signature verification |
 
 ---
 
@@ -899,7 +948,8 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **3** | Перенос роутеров в доменные модули | [#493](https://github.com/ShaerWare/AI_Secretary_System/issues/493) | ✅ Завершена (#508 ✅, #509 ✅, #510 ✅, #511 ✅, #512 ✅, #513 ✅, #514) |
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ✅ Завершена (5.1–5.6) |
-| **6** | Протокольные интерфейсы | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ⏳ |
+| **6** | Протокольные интерфейсы (Protocol + TypedDict) | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ✅ Завершена |
+| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | ⏳ (7.1–7.4) |
 
 ### Ключевые ограничения
 
