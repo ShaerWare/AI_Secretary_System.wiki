@@ -910,6 +910,42 @@ TypedDict-схемы описывают **идеальные** формы дан
 - Все методы Protocol-ов — `async`
 - `total=False` на LLMConfig и StreamChunk (все поля опциональны)
 
+### Phase 7: Service facade migration
+
+> **Статус:** 7.1 ✅ 7.2 ✅ — parent issue [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641)
+
+Создание единых фасадов, реализующих Protocols из Phase 6. Паттерн **Strangler Fig**: тонкая обёртка делегирует к существующим функциям/сервисам, конвертирует `dict` → `TypedDict`.
+
+#### Phase 7.1: AuthService facade
+
+> Реализовано: PR [#655](https://github.com/ShaerWare/AI_Secretary_System/pull/655), issue [#642](https://github.com/ShaerWare/AI_Secretary_System/issues/642)
+
+**Файл:** `modules/core/auth_service.py`
+
+Объединяет `auth_manager.py` (authenticate, sessions, permissions) и domain services (`UserService`, `RoleService`, `WorkspaceService`).
+
+- Делегирует к существующим функциям через lazy imports
+- Конвертеры `_user_dict_to_info()`, `_role_dict_to_info()` → TypedDicts из `schemas.py`
+- Singleton: `auth_service = AuthService()`
+- Кеши остаются в `auth_manager` — фасад не дублирует
+
+#### Phase 7.2: KnowledgeService facade
+
+> Реализовано: PR [#656](https://github.com/ShaerWare/AI_Secretary_System/pull/656), issue [#643](https://github.com/ShaerWare/AI_Secretary_System/issues/643)
+
+**Файл:** `modules/knowledge/facade.py`
+
+Объединяет `wiki_rag_service` (BM25 + embeddings search) и 4 domain services (`FAQService`, `KnowledgeCollectionService`, `KnowledgeDocService`, `GitHubRepoProjectService`).
+
+- Lazy-доступ к `wiki_rag_service` через `ServiceContainer` (инициализируется позже при загрузке индексов)
+- Multi-collection search: если `collection_ids` содержит несколько ID → параллельный `search_async` по каждому, merge + dedup по `(source_file, title)`, sort by score
+- `retrieve_context()` маршрутизирует: один collection → `retrieve_async`, несколько → `retrieve_multi_async`
+- Конвертеры `_to_search_result()`, `_to_collection_info()`, `_to_document_info()`, `_to_faq_entry_info()` → TypedDicts из `schemas.py`
+- `sync_documents()` делегирует к `get_document_filenames()` + `wiki_rag.reload_collection()` + Vector Search sync
+- Зарегистрирован в `ServiceContainer.knowledge_service` из `init_wiki_rag()` в `modules/knowledge/startup.py`
+
+Потребители могут мигрировать с `container.wiki_rag_service.retrieve()` на `container.knowledge_service.retrieve_context()`. Старые синглтоны (`faq_service`, `knowledge_collection_service`, etc.) и `container.wiki_rag_service` остаются для backward compat.
+
 ---
 
 ## Тесты
@@ -932,6 +968,8 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | `test_task_registry.py` | 8 | periodic/one-shot, cancel, errors, initial_delay, list |
 | `test_health_registry.py` | 8 | aggregation (ok/degraded/error), timeout, exceptions |
 | `test_protocols.py` | 28 | TypedDict schema construction, Protocol importability, method signature verification |
+| `test_auth_service.py` | 13 | AuthService Protocol compliance, signatures, TypedDict converters, singleton |
+| `test_knowledge_service.py` | 18 | KnowledgeService Protocol compliance, signatures, TypedDict converters, singleton |
 
 ---
 
@@ -949,7 +987,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ✅ Завершена (5.1–5.6) |
 | **6** | Протокольные интерфейсы (Protocol + TypedDict) | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ✅ Завершена |
-| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | ⏳ (7.1–7.4) |
+| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | 🔄 7.1 ✅ 7.2 ✅ |
 
 ### Ключевые ограничения
 
