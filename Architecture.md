@@ -946,6 +946,24 @@ TypedDict-схемы описывают **идеальные** формы дан
 
 Потребители могут мигрировать с `container.wiki_rag_service.retrieve()` на `container.knowledge_service.retrieve_context()`. Старые синглтоны (`faq_service`, `knowledge_collection_service`, etc.) и `container.wiki_rag_service` остаются для backward compat.
 
+#### Phase 7.3: LLMService facade
+
+> Реализовано: PR [#657](https://github.com/ShaerWare/AI_Secretary_System/pull/657), issue [#644](https://github.com/ShaerWare/AI_Secretary_System/issues/644)
+
+**Файл:** `modules/llm/facade.py`
+
+Объединяет `CloudLLMService` / `VLLMLLMService` (генерация) и `CloudProviderService` (CRUD провайдеров).
+
+- Lazy-доступ к `container.llm_service` — корректно обрабатывает переключение backend'ов InternetMonitor'ом
+- `generate(messages, config)` — sync provider call через `asyncio.to_thread` → `str`
+- `stream(messages, config)` — sync generator в thread, нормализует в `StreamChunk` TypedDict (обрабатывает и plain `str`, и `dict` с tool_calls)
+- `resolve_backend(backend_id)` / `list_providers()` делегируют к `CloudProviderService` → `ProviderInfo`
+- Конвертеры `_to_provider_info()`, `_to_stream_chunk()` → TypedDicts из `schemas.py`
+- `_resolve_llm(config)` применяет runtime params (temperature, max_tokens, etc.) из LLMConfig
+- Зарегистрирован в `ServiceContainer.llm_service_facade` из `orchestrator.py`
+
+**Scope**: фасад инкапсулирует вызов провайдера. Prompt assembly, RAG-инъекция, agentic tool loop и token accounting остаются в caller'ах (chat router, widget router) — это presentation/orchestration logic.
+
 ---
 
 ## Тесты
@@ -970,6 +988,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | `test_protocols.py` | 28 | TypedDict schema construction, Protocol importability, method signature verification |
 | `test_auth_service.py` | 13 | AuthService Protocol compliance, signatures, TypedDict converters, singleton |
 | `test_knowledge_service.py` | 18 | KnowledgeService Protocol compliance, signatures, TypedDict converters, singleton |
+| `test_llm_service.py` | 13 | LLMService Protocol compliance, signatures, ProviderInfo/StreamChunk converters, singleton |
 
 ---
 
@@ -987,7 +1006,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ✅ Завершена (5.1–5.6) |
 | **6** | Протокольные интерфейсы (Protocol + TypedDict) | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ✅ Завершена |
-| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | 🔄 7.1 ✅ 7.2 ✅ |
+| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | 🔄 7.1 ✅ 7.2 ✅ 7.3 ✅ |
 
 ### Ключевые ограничения
 
