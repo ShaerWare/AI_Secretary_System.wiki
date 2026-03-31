@@ -291,6 +291,7 @@ modules/
 | Модуль | Файл | Сервисы |
 |--------|------|---------|
 | `modules/core/` | `service.py` | `DatabaseService`, `UserService`, `UserSessionService`, `RoleService`, `WorkspaceService`, `ConfigService`, `UserIdentityService` |
+| `modules/chat/` | `facade.py` | `ChatServiceImpl` (Phase 7.4 facade — wraps CRUD + LLM generation + sharing) |
 | `modules/chat/` | `service.py` | `ChatService`, `ChatShareService` |
 | `modules/knowledge/` | `service.py` | `FAQService`, `KnowledgeDocService`, `KnowledgeCollectionService`, `GitHubRepoProjectService` |
 | `modules/channels/telegram/` | `service.py` | `BotInstanceService`, `TelegramSessionService` |
@@ -912,7 +913,7 @@ TypedDict-схемы описывают **идеальные** формы дан
 
 ### Phase 7: Service facade migration
 
-> **Статус:** 7.1 ✅ 7.2 ✅ — parent issue [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641)
+> **Статус:** ✅ Завершена (7.1–7.4) — parent issue [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641)
 
 Создание единых фасадов, реализующих Protocols из Phase 6. Паттерн **Strangler Fig**: тонкая обёртка делегирует к существующим функциям/сервисам, конвертирует `dict` → `TypedDict`.
 
@@ -964,6 +965,25 @@ TypedDict-схемы описывают **идеальные** формы дан
 
 **Scope**: фасад инкапсулирует вызов провайдера. Prompt assembly, RAG-инъекция, agentic tool loop и token accounting остаются в caller'ах (chat router, widget router) — это presentation/orchestration logic.
 
+#### Phase 7.4: ChatService facade
+
+> Реализовано: PR [#658](https://github.com/ShaerWare/AI_Secretary_System/pull/658), issue [#645](https://github.com/ShaerWare/AI_Secretary_System/issues/645)
+
+**Файл:** `modules/chat/facade.py`
+
+Наиболее масштабный фасад: объединяет `ChatService` (CRUD сессий/сообщений), `ChatShareService` (шаринг) и LLM-генерацию в единый контракт.
+
+- `send_message(session_id, content, *, llm_service, session_data, system_prompt, rag_mode, collection_ids, parent_id)` — non-streaming: prompt assembly → RAG injection → agentic tool loop (до 10 итераций) → save response → `dict`
+- `stream_message(...)` — streaming вариант, возвращает `AsyncIterator[StreamChunk]` с событиями: `user_message`, `chunk`, `tool_start`, `tool_end`, `assistant_message`, `done`, `error`
+- `share_session()` / `unshare_session()` делегируют к `ChatShareService`
+- CRUD-методы (`create_session`, `get_session`, `list_sessions`, `delete_session`, `get_history`, `add_message`) делегируют к `ChatService`
+- Lazy-доступ к `ServiceContainer` для `llm_service`, `wiki_rag_service`, `web_search_service`
+- Зарегистрирован в `ServiceContainer.chat_service_facade` из `orchestrator.py`
+
+**Разделение ответственности** с роутером: роутер сохраняет HTTP-обязанности (auth, rate limiting, LLM backend resolution по override/widget/mobile, image uploads/OCR, RAG config resolution). Фасад владеет core flow: prompt assembly → RAG → context trimming → agentic loop → save.
+
+Рефакторинг удалил ~500 строк inline-кода из 4 endpoint'ов роутера (send, stream, edit, regenerate).
+
 ---
 
 ## Тесты
@@ -1006,7 +1026,7 @@ pytest tests/unit/test_event_bus.py tests/unit/test_event_subscriptions.py tests
 | **4** | Декомпозиция `orchestrator.py` | [#494](https://github.com/ShaerWare/AI_Secretary_System/issues/494) | ✅ Завершена (4.1–4.7b) |
 | **5** | Внедрение EventBus-событий | [#495](https://github.com/ShaerWare/AI_Secretary_System/issues/495) | ✅ Завершена (5.1–5.6) |
 | **6** | Протокольные интерфейсы (Protocol + TypedDict) | [#496](https://github.com/ShaerWare/AI_Secretary_System/issues/496) | ✅ Завершена |
-| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | 🔄 7.1 ✅ 7.2 ✅ 7.3 ✅ |
+| **7** | Service facade migration — приведение к Protocol-ам | [#641](https://github.com/ShaerWare/AI_Secretary_System/issues/641) | ✅ Завершена (7.1–7.4) |
 
 ### Ключевые ограничения
 

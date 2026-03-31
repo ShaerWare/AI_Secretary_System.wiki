@@ -282,9 +282,20 @@
 
 Плюс Wiki RAG контекст добавляется автоматически (если Wiki RAG инициализирован).
 
+### Архитектура генерации (ChatService facade)
+
+Логика LLM-генерации вынесена в `ChatServiceImpl` (`modules/chat/facade.py`), который реализует `ChatService` Protocol:
+
+- **`send_message()`** — non-streaming: prompt assembly → RAG injection → agentic tool loop → save response
+- **`stream_message()`** — streaming: то же, но возвращает `AsyncIterator[StreamChunk]` с SSE-событиями (`user_message`, `chunk`, `tool_start`, `tool_end`, `assistant_message`, `done`, `error`)
+
+Роутер (`modules/chat/router.py`) остаётся ответственным за HTTP-обязанности: auth, rate limiting, LLM backend resolution (override → widget → mobile → session → default), image OCR, RAG config resolution. Генерация делегируется фасаду.
+
+Фасад зависит от `ServiceContainer` для lazy-доступа к `llm_service`, `wiki_rag_service`, `web_search_service`.
+
 ### Защита от tool-call галлюцинаций
 
-Функция `_finalize_prompt()` в `app/routers/chat.py` автоматически добавляет `_NO_TOOLS_SUFFIX` к каждому системному промпту перед отправкой в LLM. Это запрещает Claude генерировать фейковые tool calls (`filesystem read_file`, `function_calls`, `code execution`) как текст — частая причина зависания ответов при использовании Claude bridge. Применяется ко всем 4 эндпоинтам чата (send, stream, edit, regenerate).
+Функция `_finalize_prompt()` в `modules/chat/facade.py` автоматически добавляет `_NO_TOOLS_SUFFIX` к каждому системному промпту перед отправкой в LLM. Это запрещает Claude генерировать фейковые tool calls (`filesystem read_file`, `function_calls`, `code execution`) как текст — частая причина зависания ответов при использовании Claude bridge.
 
 ## API
 
