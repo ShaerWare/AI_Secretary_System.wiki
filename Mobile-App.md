@@ -94,11 +94,29 @@
 - Вставка кода — определяется автоматически, показывается как chip с языком и количеством строк
 - Кнопка Stop при стриминге
 
+#### Загрузка файлов (v1.5+)
+
+Кнопка-скрепка расположена между полем ввода и кнопкой отправки (как в веб-версии).
+
+| Формат | Обработка |
+|--------|-----------|
+| **Изображения** (JPEG, PNG, WebP, GIF) | OCR (pytesseract, ru+en) |
+| **PDF** | Извлечение текста (pdfplumber, до 50 стр.) |
+| **Excel** (.xlsx, .xls) | Извлечение данных (openpyxl, до 10 листов × 500 строк) |
+| **Word** (.docx, .doc) | Извлечение текста (python-docx) |
+| **Текстовые** (.txt, .csv, .md, .json, .xml, .html, .log, .yaml, .yml) | Чтение как UTF-8 |
+
+- Максимальный размер файла: **10 МБ**
+- Несколько файлов одновременно
+- Прикреплённые файлы отображаются как chips с именем и миниатюрой
+- При отправке сообщения бэкенд подставляет извлечённый текст в контекст LLM
+- Используется тот же endpoint что и в веб-версии: `POST /admin/chat/sessions/{id}/upload-image`
+
 ### Settings (Настройки)
 
 - Имя пользователя и роль (read-only)
 - Кнопка выхода
-- Информация о версии (v1.0.0)
+- Информация о версии
 
 ## Mobile Instances (Управление в админ-панели)
 
@@ -165,6 +183,18 @@ ChatInput → sendMessage(content)
             body: {content, mobile_instance_id, ...overrides}
          → SSE chunks: "chunk" → streamingContent accumulates
          → SSE "assistant_message" → commit to messages array
+```
+
+### Загрузка файла в сообщение
+
+```
+ChatInput (📎) → выбор файлов → chatApi.uploadImage(sessionId, file)
+             → POST /admin/chat/sessions/{id}/upload-image (FormData)
+             → Бэкенд: сохранение + извлечение текста (OCR/PDF/Word/Excel)
+             → Ответ: {image: {id, url, ocr_text, original_name, ...}}
+             → Отображение chip-а с именем файла
+             → sendMessage(content) → streamMessage({content, image_ids: [...]})
+             → Бэкенд: текст файлов инжектится в контекст LLM
 ```
 
 ### Назначение пользователю
