@@ -147,6 +147,64 @@ BM25 — это алгоритм ранжирования, улучшающий 
 - `scripts/migrate_rag_settings.py` — поля `rag_mode` и `knowledge_collection_id` в инстансах
 - `scripts/migrate_multi_collection_rag.py` — миграция на `knowledge_collection_ids` (множественный выбор)
 
+## RSS-подписки (второй слой знаний)
+
+Коллекции знаний можно автоматически наполнять новостными RSS-лентами. Парсинг кодексов и справочников остаётся для статичной базы, RSS добавляет свежий слой обновлений.
+
+### Концепция
+
+Каждая RSS-лента (`RSSFeed`) привязана к одной коллекции. Раз в час фоновая задача `rss-sync`:
+1. Тянет фид через `feedparser` с поддержкой ETag/Last-Modified (304 Not Modified пропускается)
+2. Дедуплицирует записи по `guid` через таблицу `rss_feed_items`
+3. Опционально (`fetch_full_text=true`) скачивает полную HTML-страницу статьи (до 1.5 МБ), очищает мусор (nav/footer/share/cookie-баннеры) и конвертирует в markdown через lxml
+4. Записывает один `.md`-файл на статью в `wiki-pages/` коллекции
+5. Создаёт запись `KnowledgeDocument`
+6. Прямо вызывает `wiki_rag.reload_collection()` + `sync_collection_to_vector_search()` — минуя `DatasetSynced`, чтобы не «осиротить» FK `rss_feed_items.document_id`
+
+Лимиты на синхронизацию: `MAX_ITEMS_PER_FEED=50`, `MAX_FULL_TEXT_BYTES=1.5MB`. Задача `rss-sync` запускается каждый час с initial_delay=120s.
+
+### Управление лентами
+
+UI находится во вкладке **Fine-tune → Wiki**, секция «RSS-подписки» (под коллекциями). Поля при создании:
+
+| Поле | Описание |
+|------|----------|
+| **Название** | Произвольное имя ленты |
+| **URL** | http(s)://... |
+| **Коллекция** | Куда складывать материалы |
+| **Скачивать полный текст** | Если выкл. — берётся только title + summary из RSS |
+| **Проверять SSL** | Выкл. для adilet.zan.kz (Kazakh root CA) |
+
+Карточки лент показывают статус (idle/syncing/error), счётчик материалов, время последнего синка, тогл «включено», ручной refresh + удаление.
+
+### API
+
+| Метод | Путь | Описание |
+|-------|------|----------|
+| `GET` | `/admin/rss/feeds[?collection_id=N]` | Список лент |
+| `POST` | `/admin/rss/feeds` | Создать |
+| `PATCH` | `/admin/rss/feeds/{id}` | Обновить |
+| `DELETE` | `/admin/rss/feeds/{id}` | Удалить (cascade items) |
+| `POST` | `/admin/rss/feeds/{id}/sync` | Ручной синк |
+| `POST` | `/admin/rss/sync-all` | Синк всех включённых |
+| `GET` | `/admin/rss/feeds/{id}/items` | Последние ингестированные материалы |
+
+### Преднастроенные коллекции
+
+`scripts/seed_rss_feeds.py` создаёт 3 новостные коллекции с 13 верифицированными лентами:
+
+- **`ru-bukh-news`** — РФ бухгалтерия: КонсультантПлюс (Новости для бухгалтера), Главбух, Гарант (Бухучёт/Налоги/Письма Минфина)
+- **`ru-pravo-news`** — РФ юристы: ПРАВО.RU, КонсультантПлюс (Горячие документы / Новое в зак-ве / Федеральное), Гарант (Новое в фед. зак-ве)
+- **`kz-news`** — Казахстан: Әділет (последние НПА), MyBuh.kz, DigitalBusiness.kz
+
+```bash
+ssh root@... "cd /opt/ai-secretary && venv/bin/python scripts/seed_rss_feeds.py"
+```
+
+### Миграция
+
+`alembic/versions/20260427_0001_add_rss_feeds.py` создаёт таблицы `rss_feeds` и `rss_feed_items` (с уникальностью `(feed_id, guid)`).
+
 ## Управление документами
 
 Левая панель отображает все документы в базе:
