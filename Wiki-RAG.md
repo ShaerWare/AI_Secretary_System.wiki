@@ -91,6 +91,32 @@ BM25 — это алгоритм ранжирования, улучшающий 
 - Каждая коллекция индексируется отдельно (`CollectionIndex` с собственным BM25-индексом)
 - Коллекцию «Default» нельзя удалить
 
+### Готовые коллекции (DigiTax + Legal/Accountancy)
+
+Через скрипт `scripts/scrape_digitax/` собраны фиксированные корпуса для готовых ассистентов:
+
+**Бухгалтер Ireland (DigiTax)** — 7 коллекций, 3670 MD:
+- `irish-tax` (revenue.ie), `chartered-accountants-ie`, `cpa-ireland`, `accounting-technicians-ie`
+- `boards-ie-accountancy`, `accountant-forums-ireland` (Q&A форумы)
+- `icaew-ireland` (стандарты)
+
+**Бухгалтер РФ (УСН)** — 3 коллекции:
+- `ru-fns-usn` (nalog.gov.ru), `ru-nk-rf-glava-26-2` (НК РФ), `ru-moedelo-usn` (МоёДело)
+
+**Юрист РФ** — 10 кодексов с consultant.ru, ~5450 MD:
+- `ru-uk-rf` (УК), `ru-koap-rf` (КоАП), `ru-upk-rf` (УПК)
+- `ru-gk-rf-1`/`-2`/`-3`/`-4` (ГК ч.1–4)
+- `ru-tk-rf` (ТК), `ru-sk-rf` (СК), `ru-zhk-rf` (ЖК)
+
+**Юрист РК / Бухгалтер РК** — 7 кодексов с adilet.zan.kz, 21 MD:
+- `kz-nk-rk` (НК), `kz-uk-rk` (УК), `kz-koap-rk` (КоАП), `kz-upk-rk` (УПК)
+- `kz-tk-rk` (ТК), `kz-gk-rk-general`/`-special` (ГК общая+особенная)
+
+Готовые системные промпты для виджет-инстансов лежат в [`prompts/`](https://github.com/ShaerWare/AI_Secretary_System/tree/main/prompts):
+`lawyer-ru.md`, `lawyer-kz.md`, `accountant-kz.md` + `README-roles.md` с картой `slug → роль`.
+
+Workflow обновления: `scrape.py --site <slug>` → `parse.py --site <slug>` → `upload.py --site <slug>` → per-collection `POST /admin/wiki-rag/collections/{id}/reload` (глобальный `/wiki-rag/reload` индексирует только legacy WIKI_DIR в корне `wiki-pages/`, не подпапки-коллекции).
+
 ### Управление коллекциями
 
 Во вкладке Finetune → Cloud AI доступен селектор коллекций (pill-shaped кнопки):
