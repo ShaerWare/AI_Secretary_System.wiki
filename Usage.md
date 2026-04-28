@@ -16,6 +16,29 @@
 - **Hard/Soft лимиты**: блокировка при превышении или только предупреждение
 - **Автоматическая очистка**: удаление старых логов по расписанию
 - **Аналитика**: агрегированная статистика по периодам и источникам
+- **Per-user учёт токенов Claude**: каждая запись в `usage_log` от Claude-провайдера хранит `user_id` владельца чата → видно кто сколько потратил за период
+
+## Per-user учёт токенов Claude
+
+Для общего тарифа Anthropic ($100/мес на всех) — отдельный учёт по юзерам:
+
+- **Период**: с 30-го числа каждого месяца по 30-е следующего (для коротких месяцев — последний день). Helper в `modules/monitoring/period.py:current_period_bounds`.
+- **Что считается**: только провайдеры `claude` и `claude_bridge`. Gemini/OpenAI/vLLM не учитываются.
+- **Запись**: `modules/chat/facade.py:_log_llm_usage` пишет в `usage_log` после каждого ответа Claude — `user_id=session.owner_id`, `units_consumed=input+output`, `details={input_tokens, output_tokens, model, estimated}`.
+- **Точность**: для non-stream — реальные числа из ответа Anthropic. Для streaming — оценка через `tiktoken` (bridge пока не эмитит `usage` в стриме).
+- **Без лимитов**: чисто информативно, без блокировок (по запросу пользователя).
+
+### Эндпоинты
+
+| Метод | Путь | Доступ | Что возвращает |
+|-------|------|--------|----------------|
+| `GET` | `/admin/usage/me` | Любой авторизованный | `{user_id, username, tokens, period_start, period_end}` — собственный счётчик |
+| `GET` | `/admin/usage/by-user` | Admin (`usage:view`) | `{period_start, period_end, users: [{user_id, username, tokens, requests}, ...]}` — отсортировано по убыванию токенов |
+
+### Где видно в UI
+
+- **Мобильное приложение** ([Mobile-App](Mobile-App)): тонкая оранжево-красная полоска под индикатором контекста в чате.
+- **Админка** ([Users](Users)): колонка «Токены» в таблице участников воркспейса.
 
 ## Страница Usage
 
