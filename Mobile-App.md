@@ -6,14 +6,21 @@
 
 | Параметр | Значение |
 |----------|----------|
-| **versionName** | `2.0` |
-| **versionCode** | `15` |
-| **Дата релиза** | 2026-04-30 |
-| **GitHub Release** | [mobile-v2.0](https://github.com/ShaerWare/AI_Secretary_System/releases/tag/mobile-v2.0) |
+| **versionName** | `2.1` |
+| **versionCode** | `24` |
+| **Дата релиза** | 2026-05-03 |
+| **GitHub Release** | [mobile-v2.1](https://github.com/ShaerWare/AI_Secretary_System/releases/tag/mobile-v2.1) |
 
-**📲 [Скачать ai-secretary-2.0.apk](https://github.com/ShaerWare/AI_Secretary_System/releases/download/mobile-v2.0/ai-secretary-2.0.apk)**
+**📲 [Скачать ai-secretary-2.1.apk](https://github.com/ShaerWare/AI_Secretary_System/releases/download/mobile-v2.1/ai-secretary-2.1.apk)**
 
-> Версия 1.9 устарела — обновите приложение, чтобы получить настройки аккаунта прямо в чате.
+> Версия 2.0 устарела — обновите приложение, чтобы получить панель аккаунта прямо в списке чатов.
+
+### Что нового в 2.1
+
+- **Панель «Аккаунт» в списке чатов** — кнопка-шестерёнка в шапке `ChatListView` (а также в welcome-экране для не-админов и в footer-кнопке) теперь открывает ту же account-панель, что в чате, прямо поверх списка. Не нужно уходить на отдельный `/settings` экран.
+- Тот же resize-механизм, что в `ChatView`: portrait — bottom sheet с ручкой, landscape — правая панель.
+- В меню чата убрана дублирующаяся кнопка-шестерёнка — она вела на `/settings`, перекрывалась с уже работающей account-панелью рядом.
+- Иконка кнопки «Аккаунт» в шапке чата стала шестерёнкой (раньше человечек) — для визуальной согласованности с кнопкой-шестерёнкой в списке.
 
 ### Что нового в 2.0
 
