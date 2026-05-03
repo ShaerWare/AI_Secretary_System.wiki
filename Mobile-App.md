@@ -6,14 +6,21 @@
 
 | Параметр | Значение |
 |----------|----------|
-| **versionName** | `2.1` |
-| **versionCode** | `24` |
+| **versionName** | `2.2` |
+| **versionCode** | `25` |
 | **Дата релиза** | 2026-05-03 |
-| **GitHub Release** | [mobile-v2.1](https://github.com/ShaerWare/AI_Secretary_System/releases/tag/mobile-v2.1) |
+| **GitHub Release** | [mobile-v2.2](https://github.com/ShaerWare/AI_Secretary_System/releases/tag/mobile-v2.2) |
 
-**📲 [Скачать ai-secretary-2.1.apk](https://github.com/ShaerWare/AI_Secretary_System/releases/download/mobile-v2.1/ai-secretary-2.1.apk)**
+**📲 [Скачать ai-secretary-2.2.apk](https://github.com/ShaerWare/AI_Secretary_System/releases/download/mobile-v2.2/ai-secretary-2.2.apk)**
 
-> Версия 2.0 устарела — обновите приложение, чтобы получить панель аккаунта прямо в списке чатов.
+> Версии 2.0/2.1 устарели — push-уведомления на них **не показывались в трее** из-за бага с Android notification channel. Обновитесь до 2.2 чтобы новости о релизах и сообщения от системы реально приходили.
+
+### Что нового в 2.2
+
+- **Fix: пуш-уведомления теперь реально доходят** до пользователя. На v2.0/v2.1 сервер слал FCM-сообщение, Firebase его принимал (всё «200 OK» в логах), но Android тихо отбрасывал — потому что приложение не создавало канал уведомлений с id `default`, а сервер отправлял `channel_id="default"`. На Android 8+ это означает мгновенный drop без следов.
+- В `usePush.ts` теперь `PushNotifications.createChannel({id: "default", importance: 5, sound, lights, vibration})` вызывается перед `register()`, после grant permission. Канал создаётся явно, с приоритетом HIGH (heads-up).
+- В `AndroidManifest.xml` добавлен fallback meta-data `com.google.firebase.messaging.default_notification_channel_id="default"` — если сервер пришлёт payload без `channel_id`, Firebase SDK не свалится на низкоприоритетный «Miscellaneous».
+- После установки система спросит permission на уведомления (Android 13+) — обязательно разреши, без этого push'ей не будет.
 
 ### Что нового в 2.1
 
