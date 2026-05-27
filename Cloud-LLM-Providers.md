@@ -19,24 +19,65 @@
 
 ### Описание
 
-OpenRouter — агрегатор, предоставляющий доступ к множеству моделей через единый API.
+OpenRouter — агрегатор, предоставляющий доступ к множеству моделей через единый API. Используется в проекте как **дефолтный бесплатный backend после окончания триала Claude**: цепочка моделей от мощных к слабым, при недоступности первой (rate-limit или 5xx) — автоматический переход к следующей. Работа ассистента не прерывается.
 
-### Бесплатные модели (Январь 2026)
+### Бесплатная цепочка по умолчанию (Май 2026)
 
-| Модель | ID |
-|--------|-----|
-| NVIDIA Nemotron 3 Nano | `nvidia/nemotron-3-nano-30b-a3b:free` |
-| Arcee Trinity Large | `arcee-ai/trinity-large-preview:free` |
-| Upstage Solar Pro 3 | `upstage/solar-pro-3:free` |
+В порядке от мощных к слабым — таким же его прописывает сидер `scripts/seed_openrouter_provider.py`:
 
-### Настройка
+| # | Модель | ID |
+|---|--------|-----|
+| 1 | DeepSeek R1 (reasoning) | `deepseek/deepseek-r1:free` |
+| 2 | DeepSeek V3.1 (671B MoE) | `deepseek/deepseek-chat-v3.1:free` |
+| 3 | Llama 3.3 70B Instruct | `meta-llama/llama-3.3-70b-instruct:free` |
+| 4 | Qwen 2.5 72B Instruct (multilingual) | `qwen/qwen-2.5-72b-instruct:free` |
+| 5 | NVIDIA Nemotron 70B | `nvidia/llama-3.1-nemotron-70b-instruct:free` |
+| 6 | Gemini 2.0 Flash Experimental | `google/gemini-2.0-flash-exp:free` |
+| 7 | Llama 3.2 11B Vision Instruct | `meta-llama/llama-3.2-11b-vision-instruct:free` |
+| 8 | Mistral Nemo (12B) | `mistralai/mistral-nemo:free` |
+| 9 | Llama 3.1 8B Instruct | `meta-llama/llama-3.1-8b-instruct:free` |
+
+> Free-модели на OpenRouter приходят/уходят — переоценивай этот список раз в квартал.
+
+### Автоматический fallback
+
+Триггеры переключения на следующую модель (в `cloud_llm_service.py:_RETRIABLE_STATUSES`):
+
+| HTTP | Что значит |
+|------|------------|
+| 402 | Payment Required — модель стала платной для текущего account tier |
+| 404 | Not Found — модель удалена с OpenRouter |
+| 429 | Rate-limit (free-модели ограничены ~20 req/min на аккаунт) |
+| 500, 502, 503 | Серверная ошибка провайдера модели |
+
+`fallback_models` хранится в `config` провайдера (JSON), читается `OpenAICompatibleProvider.__init__` и строит `_model_chain = [primary] + fallback_models`. При срабатывании retriable-кода переходим к следующей и так далее.
+
+### Настройка (сидер)
+
+Идемпотентный одноразовый скрипт прописывает цепочку в БД и создаёт провайдер `openrouter-default`:
+
+```bash
+venv/bin/python scripts/seed_openrouter_provider.py
+```
+
+Что делает:
+- Создаёт `CloudLLMProvider(id="openrouter-default", provider_type="openrouter", enabled=False)` с цепочкой из 9 моделей в `config.fallback_models`
+- Если провайдер уже есть — только обновляет `fallback_models` + `model_name`, **API key и флаги `enabled` / `is_default` сохраняет**
+
+После сидера остаётся:
+1. Зарегистрироваться на [openrouter.ai](https://openrouter.ai), получить API key
+2. В админке `/admin/llm` вставить ключ в провайдер `openrouter-default` и включить
+3. Опционально — сделать default или выбрать в Telegram-ботах / виджетах через `llm_backend = cloud:openrouter-default`
+
+### Настройка вручную (без сидера)
 
 1. Зарегистрируйтесь на [openrouter.ai](https://openrouter.ai)
 2. Получите API ключ
 3. Создайте провайдера в админке:
    - Тип: OpenRouter
    - API Key: ваш ключ
-   - Модель: выберите из списка
+   - Модель: первая из цепочки
+   - В JSON `config` добавьте `"fallback_models": [...]` с нужным порядком
 
 ## Google Gemini
 
@@ -89,8 +130,15 @@ OpenRouter — агрегатор, предоставляющий доступ �
 
 | Модель | Описание |
 |--------|----------|
-| claude-opus-4-5 | Самая умная |
-| claude-sonnet-4 | Баланс скорости и качества |
+| claude-opus-4-7 | Флагман (1M контекст) — лучшее качество reasoning |
+| claude-sonnet-4-6 | Баланс скорости и качества |
+| claude-haiku-4-5 | Быстрая и дешёвая |
+
+> На триале новых пользователей по умолчанию работает именно Claude (Anthropic) — это основное УТП проекта.
+
+### Альтернатива: Claude Bridge (без API key)
+
+Тип провайдера `claude_bridge` — использует локально установленный Claude Code CLI (через subprocess) вместо API Anthropic. Не требует API key, работает на учётке Claude CLI пользователя. Подробнее: [[Claude-Code]].
 
 ### Настройка
 
@@ -98,7 +146,7 @@ OpenRouter — агрегатор, предоставляющий доступ �
 2. Создайте провайдера:
    - Тип: Anthropic
    - API Key: ваш ключ
-   - Модель: claude-sonnet-4
+   - Модель: claude-sonnet-4-6 (универсальный выбор)
 
 ## DeepSeek
 

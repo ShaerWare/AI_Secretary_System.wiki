@@ -112,6 +112,12 @@ BM25 — это алгоритм ранжирования, улучшающий 
 - `kz-nk-rk` (НК), `kz-uk-rk` (УК), `kz-koap-rk` (КоАП), `kz-upk-rk` (УПК)
 - `kz-tk-rk` (ТК), `kz-gk-rk-general`/`-special` (ГК общая+особенная)
 
+**Dev-architecture** — `dev-architecture` (slug, `base_dir=wiki-pages/dev-architecture`), внутренняя коллекция для дев-чат-сессий: помогает ассистенту отвечать про архитектуру проекта по реальному коду. Содержит:
+- `CLAUDE.md` (копия корневого `/CLAUDE.md` — главный контекст-файл проекта)
+- `Code-Patterns.md` — концентрат паттернов с «как делать / как НЕ делать» (модульная структура, RBAC через `require_permission`, EventBus, `createSSE()` вместо raw EventSource и т.п.)
+
+Bootstrap: `scripts/setup_dev_architecture_rag.sh` копирует файлы, создаёт `KnowledgeCollection` + `KnowledgeDocument` записи. **После изменений в `CLAUDE.md` или `Code-Patterns.md` — повторно запустить скрипт + `systemctl restart ai-secretary`**, иначе коллекция уйдёт в дрейф относительно реального кода.
+
 Готовые системные промпты для виджет-инстансов лежат в [`prompts/`](https://github.com/ShaerWare/AI_Secretary_System/tree/main/prompts):
 `lawyer-ru.md`, `lawyer-kz.md`, `accountant-kz.md` + `README-roles.md` с картой `slug → роль`.
 

@@ -15,7 +15,7 @@
 
 - **Клонирование голоса** — XTTS v2, OpenVoice, Piper TTS
 - **Локальный LLM** — vLLM + Qwen/Llama/DeepSeek с LoRA
-- **Облачные LLM** — Gemini, OpenAI, Claude, DeepSeek, Kimi, OpenRouter + Claude Code CLI bridge
+- **Облачные LLM** — Claude (Anthropic) по умолчанию + Gemini, OpenAI, DeepSeek, Kimi, OpenRouter (free chain с автоматическим fallback от мощных к слабым моделям) + Claude Code CLI bridge
 - **Telegram боты** — мультиинстанс с воронкой продаж и платежами
 - **WhatsApp боты** — мультиинстанс через WhatsApp Cloud API с воронкой продаж
 - **Веб-виджеты** — чат для сайтов (мультиинстанс)
@@ -33,6 +33,7 @@
 - **Claude Code Web UI** — терминал Claude Code CLI прямо в админ-панели (WebSocket)
 - **Rate Limiting** — per-instance лимиты для ботов и виджетов
 - **Админ-панель** — Vue 3 PWA, i18n (ru/en/kk), 4 роли (admin/user/web/guest)
+- **Маркетинговый лендинг** — `ai-sekretar24.ru`, статический сайт на 3 языках (RU/EN/KZ, бренд локализован «Хатшы24» для KZ), AEO-оптимизация (llms.txt, AI-crawler allow). См. [[Landing-Site]]
 
 ## Навигация по документации
 
@@ -68,6 +69,7 @@
 | Страница | Описание |
 |----------|----------|
 | [[Architecture]] | Архитектура системы, модули, схемы |
+| [[Landing-Site]] | Маркетинговый лендинг ai-sekretar24.ru: 3 локали, AEO, nginx-конфиг |
 
 ### Интеграции и справка
 
@@ -120,5 +122,5 @@ docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
 
 ---
 
-**Версия документации:** 2.1
-**Последнее обновление:** Март 2026
+**Версия документации:** 2.2
+**Последнее обновление:** Май 2026

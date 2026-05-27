@@ -3,6 +3,7 @@
 ### Главная
 * [[Home]]
 * [[Architecture]]
+* [[Landing-Site]]
 
 ### Мониторинг
 * [[Dashboard]]

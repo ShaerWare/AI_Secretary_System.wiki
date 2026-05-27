@@ -70,12 +70,15 @@
 
 | Провайдер | Бесплатные модели | Платные модели |
 |-----------|-------------------|----------------|
-| **OpenRouter** | nemotron-3-nano, trinity-large, solar-pro-3 | gemini-2.0-flash, gpt-4o-mini |
+| **Anthropic (Claude)** ⭐ | — | claude-opus-4-7, claude-sonnet-4-6, claude-haiku-4-5 |
+| **Claude Bridge** ⭐ | через Claude Code CLI (без API key) | — |
+| **OpenRouter** | DeepSeek R1, Llama 3.3 70B, Qwen 2.5 72B, Nemotron 70B + 5 моделей в fallback-цепочке (см. сидер) | gpt-4o, gemini-2.5-pro и др. |
 | **Google Gemini** | — | gemini-2.0-flash, gemini-2.5-pro |
 | **OpenAI** | — | gpt-4o, gpt-4o-mini |
-| **Anthropic** | — | claude-opus-4-5, claude-sonnet-4 |
 | **DeepSeek** | — | deepseek-chat, deepseek-coder |
 | **Kimi** | — | kimi-k2, moonshot-v1-128k |
+
+> **Claude** (Anthropic) — основной провайдер по умолчанию для новых пользователей. После триала возможен бесплатный переход на цепочку OpenRouter с автоматическим fallback от мощных к слабым моделям. Подробнее: [[Cloud-LLM-Providers]].
 
 ### VLESS прокси для Gemini
 
