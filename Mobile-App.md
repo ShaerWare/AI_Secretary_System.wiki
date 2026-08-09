@@ -6,14 +6,22 @@
 
 | Параметр | Значение |
 |----------|----------|
-| **versionName** | `2.2` |
-| **versionCode** | `25` |
-| **Дата релиза** | 2026-05-03 |
-| **GitHub Release** | [mobile-v2.2](https://github.com/ShaerWare/AI_Secretary_System/releases/tag/mobile-v2.2) |
+| **versionName** | `2.3` |
+| **versionCode** | `26` |
+| **Дата релиза** | 2026-08-09 |
+| **GitHub Release** | [mobile-v2.3](https://github.com/ShaerWare/AI_Secretary_System/releases/tag/mobile-v2.3) |
 
-**📲 [Скачать ai-secretary-2.2.apk](https://github.com/ShaerWare/AI_Secretary_System/releases/download/mobile-v2.2/ai-secretary-2.2.apk)**
+**📲 [Скачать ai-secretary-2.3.apk](https://github.com/ShaerWare/AI_Secretary_System/releases/download/mobile-v2.3/ai-secretary-2.3.apk)**
 
-> Версии 2.0/2.1 устарели — push-уведомления на них **не показывались в трее** из-за бага с Android notification channel. Обновитесь до 2.2 чтобы новости о релизах и сообщения от системы реально приходили.
+> Версии 2.2 и старше устарели — обновление обязательно, чтобы получить пресеты ассистентов в пикере нового чата и работающие персоны.
+>
+> Отдельно про 2.0/2.1: push-уведомления на них **не показывались в трее** из-за бага с Android notification channel — эти версии не используйте.
+
+### Что нового в 2.3
+
+- **Пресеты ассистентов в пикере нового чата.** Создавая чат, можно сразу выбрать готовую роль (юрист, бухгалтер, маркетолог, программист) — ассистент подхватит нужный промпт и коллекции базы знаний без ручной настройки. Компонент `AssistantPresetPicker.vue`, каталог пресетов на сервере в `modules/chat/presets.py`, эндпоинт `GET /admin/chat/assistant-presets`.
+- **Персоны действительно влияют на ответы.** Персона (LLM-пресет) теперь живая связь: её системный промпт и параметры генерации подставляются на каждом сообщении. Подробнее — [[Personas]].
+- Сборка **debug**: релизный keystore в проекте не настроен. При обновлении поверх старой версии подписи совпадают, ручное удаление не требуется.
 
 ### Что нового в 2.2
 
