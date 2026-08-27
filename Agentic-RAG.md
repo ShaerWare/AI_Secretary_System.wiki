@@ -123,7 +123,7 @@ Agentic RAG работает только с провайдерами, подд�
 | **DeepSeek** | `true` | Agentic |
 | **OpenRouter** | `true` | Agentic |
 | **Kimi (Moonshot)** | `true` | Agentic |
-| **Claude Bridge** | `true` | Agentic |
+| **Claude Bridge** | `false` (+ `supports_tools_emulated = true`) | One-shot (fallback), но веб-поиск работает |
 | **vLLM (Qwen2.5)** | `true` | Agentic |
 | **Google Gemini SDK** | `false` | One-shot (fallback) |
 | **Custom** | `true` | Agentic |
@@ -131,6 +131,21 @@ Agentic RAG работает только с провайдерами, подд�
 ### Fallback
 
 Если провайдер не поддерживает tools (`supports_tools = False`), автоматически используется прежний one-shot режим: поиск перед LLM-запросом, инжекция в system prompt. Переключение прозрачно — пользователь видит одинаковый результат.
+
+### Claude Bridge: эмуляция tool calling
+
+CLI за бриджем запускается с `--tools ""`, поэтому своих инструментов у модели нет и `supports_tools = false` — агентный RAG на бридже не включается, знания подставляются one-shot.
+
+Но **сам сервер бриджа умеет function calling**: `services/bridge/src/utils/tools.py` подмешивает схемы инструментов в системный промпт и парсит ```` ```tool_call ```` блоки обратно в OpenAI-совместимые `tool_calls`. Эта возможность отмечена отдельным флагом `supports_tools_emulated = true`.
+
+Зачем разделение:
+
+- **Агентный RAG** решает по `supports_tools`. Эмуляция буферизует ответ целиком (пока в запросе есть `tools`, бридж не стримит), а one-shot инъекция знаний работает и так — менять потоковую выдачу на агентный цикл смысла нет.
+- **Веб-поиск** решает по `supports_tools` **или** `supports_tools_emulated`. У `web_search` нет one-shot фолбэка: без tools кнопка в чате просто ничего не делала бы.
+
+Явный `"supports_tools": false` в JSON-конфиге провайдера гасит оба флага — так у провайдера полностью отключаются инструменты.
+
+Цена эмулированного пути: ход с веб-поиском приходит одним куском, а не по токенам.
 
 ## Frontend: индикатор поиска
 
@@ -204,7 +219,7 @@ Agentic RAG активируется когда **все** условия вып
 1. `rag_mode != "none"` — RAG не отключён
 2. `collection_ids` не пустой — есть коллекции для поиска
 3. `wiki_rag` инициализирован — сервис базы знаний доступен
-4. Провайдер поддерживает tools — `supports_tools = True`
+4. Провайдер поддерживает tools — `supports_tools = True` (эмуляция бриджа сюда НЕ считается, только веб-поиск)
 
 Проверяется функцией `_should_use_agentic_rag()` в `modules/chat/router.py`.
 
@@ -212,7 +227,7 @@ Agentic RAG активируется когда **все** условия вып
 
 | Файл | Изменения |
 |------|-----------|
-| `cloud_llm_service.py` | `BaseLLMProvider.supports_tools`, `generate_with_tools()` в `OpenAICompatibleProvider` |
+| `cloud_llm_service.py` | `BaseLLMProvider.supports_tools` / `supports_tools_emulated`, `generate_with_tools()` в `OpenAICompatibleProvider` |
 | `vllm_llm_service.py` | `VLLMLLMService.supports_tools`, `generate_with_tools()` |
 | `modules/chat/router.py` | `KNOWLEDGE_SEARCH_TOOL`, agentic loop, `_should_use_agentic_rag()`, `_execute_knowledge_search()` |
 | `admin/src/views/ChatView.vue` | `searchingQuery` ref, обработка `tool_start`/`tool_end`, inline индикатор |
