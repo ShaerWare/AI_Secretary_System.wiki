@@ -34,6 +34,7 @@
 * [[Sales]]
 * [[CRM]]
 * [[WooCommerce]]
+* [[Product-Search]]
 * [[Payments]]
 * [[Kanban]]
 
