@@ -24,6 +24,7 @@
 * [[Chat]]
 * [[Chat-Sharing]]
 * [[Telegram]]
+* [[Workroom]]
 * [[WhatsApp]]
 * [[Widget]]
 * [[Mobile-App]]
