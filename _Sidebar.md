@@ -46,6 +46,7 @@
 * [[Backup]]
 * [[Wiki-RAG]]
 * [[Deployment-Profiles]]
+* [[Internet-Access]]
 
 ### Интеграции
 * [[Cloud-LLM-Providers]]
