@@ -63,7 +63,7 @@ curl -s http://localhost:8002/admin/deployment-mode
 - `services.router` — управление vLLM (start/stop/restart)
 - `monitor.router` — GPU-метрики, логи
 - `gsm.router` — GSM-телефония (SIM7600E-H)
-- `stt.router` — распознавание речи (Vosk/Whisper)
+- `stt.router` — служебные эндпоинты распознавания речи (статус, модели, тест). Голосовой ввод в чате (`/admin/stt/engines`, `/admin/stt/transcribe`) регистрируется всегда и в cloud-режиме пересылает запись на рабочую станцию через туннель
 - `tts.router` — пресеты голосов (XTTS/Piper)
 
 **Сервисы, которые НЕ инициализируются:**
