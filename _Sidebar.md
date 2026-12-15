@@ -55,6 +55,7 @@
 * [[VLESS-Proxy]]
 
 ### Безопасность
+* [[Registration]]
 * [[Data-Privacy]]
 * [[RBAC]]
 
