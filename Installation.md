@@ -62,6 +62,8 @@ docker compose up -d          # GPU режим
 docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d  # CPU режим
 ```
 
+> **CPU-режим (облачная модель, без видеокарты)**: перед запуском впишите в `.env` ключ `GEMINI_API_KEY` — без него compose остановится с подсказкой. Видеокарта NVIDIA в этом режиме не нужна (с декабря 2026 `docker-compose.cpu.yml` снимает резерв GPU через `deploy: !reset`). WhatsApp-мост по QR — отдельный профиль `--profile whatsapp-bridge`, ему нужен `WHATSAPP_BRIDGE_TOKEN`.
+
 ### Проверка
 
 ```bash
