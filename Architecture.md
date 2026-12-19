@@ -7,9 +7,9 @@
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │                  Orchestrator (port 8002)                     │
-│  orchestrator.py + app/routers/ (28 роутеров, ~400 endpoints)│
+│  orchestrator.py + modules/*/router*.py (~50 роутеров)       │
 │  ┌────────────────────────────────────────────────────────┐  │
-│  │        Vue 3 Admin Panel (23 views, PWA)                │  │
+│  │        Vue 3 Admin Panel (25 views, PWA)                │  │
 │  │                admin/dist/                              │  │
 │  └────────────────────────────────────────────────────────┘  │
 │  ┌────────────────────────────────────────────────────────┐  │
@@ -35,16 +35,16 @@
 
 | Компонент | Размер | Что содержит |
 |-----------|--------|-------------|
-| `orchestrator.py` | ~320 строк | Чистый wiring: imports, middleware, регистрация 28 роутеров, вызовы доменных init-функций, static files |
-| `db/models.py` | ~200 строк (фасад) | Реэкспорт моделей из `modules/*/models.py` (54 модели) |
+| `orchestrator.py` | ~440 строк | Чистый wiring: imports, middleware, регистрация ~50 роутеров, вызовы доменных init-функций, static files |
+| `db/models.py` | ~200 строк (фасад) | Реэкспорт моделей из `modules/*/models.py` (70 моделей) |
 | `db/integration.py` | ~100 строк (фасад) | Импорт синглтонов и классов из `modules/*/service.py` под старыми именами |
 
 ### Что уже хорошо структурировано
 
 | Компонент | Описание |
 |-----------|----------|
-| `app/routers/` | 28 фасадов-реэкспортов (1–3 строки), логика в `modules/*/router*.py` |
-| `db/repositories/` | 45 файлов, чистая изоляция, `BaseRepository` с generic CRUD |
+| `app/routers/` | 29 фасадов-реэкспортов (1–3 строки), логика в `modules/*/router*.py`; новые роутеры подключаются напрямую из `modules/` |
+| `db/repositories/` | 46 файлов, чистая изоляция, `BaseRepository` с generic CRUD |
 | `telegram_bot/`, `whatsapp_bot/` | Отдельные процессы, общаются через HTTP API |
 | `app/services/` | Доменные сервисы (amoCRM, Wiki RAG, backup и др.) |
 | `app/dependencies.py` | `ServiceContainer` — DI через FastAPI `Depends` |
@@ -146,6 +146,8 @@ await bus.publish(UserCreated(user_id=42, username="alice"))
 | `WidgetSessionCreated` | `modules/channels/widget/events.py` | `widget/router_public.py` (первое сообщение) | `setup_crm_event_subscriptions()` → создание лида amoCRM |
 | `WidgetMessageSent` | `modules/channels/widget/events.py` | `widget/router_public.py` (каждый ответ) | `setup_crm_event_subscriptions()` → заметка в лиде amoCRM |
 | `WidgetContactSubmitted` | `modules/channels/widget/events.py` | `widget/router_public.py` (форма контактов) | `setup_crm_event_subscriptions()` → контакт + привязка к лиду amoCRM |
+| `WhatsAppSessionCreated` | `modules/channels/whatsapp/events.py` | `modules/chat/router.py` (первое сообщение WhatsApp-сессии) | `setup_crm_event_subscriptions()` → контакт + лид amoCRM |
+| `WhatsAppMessageSent` | `modules/channels/whatsapp/events.py` | `modules/chat/router.py` (каждый ответ), `modules/outbound/service.py` (одобренный ответ) | `setup_crm_event_subscriptions()` → заметка в лиде amoCRM |
 | `BotProcessDied` | `modules/channels/events.py` | `watch_bot_processes()` (periodic task, 30с) | `setup_channel_event_subscriptions()` → аудит + auto-restart с backoff |
 | `ConfigChanged` | `modules/core/events.py` | `ConfigService.set()`, `set_telegram()`, `set_widget()` | `on_config_changed` → аудит-лог изменения конфига |
 

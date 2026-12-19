@@ -73,15 +73,16 @@ SQLite WAL-режим с `busy_timeout=5000` обрабатывает больш
 | Логирование | WARNING на каждый retry, ERROR при исчерпании |
 | Метрика | `busy_retry_count` в `/health` |
 
-Декоратор применён ко **всем 16 write-методам** в `db/integration.py`:
+Декоратор применён к write-методам доменных сервисов (`modules/*/service.py`), в том числе:
 
-- `AsyncChatManager` — 10 методов (create/update/delete session, add/edit/delete message, branch, switch)
-- `AsyncTelegramSessionManager.set_session`
-- `AsyncAuditLogger.log`
-- `AsyncPaymentManager.log_payment`
-- `AsyncUserSessionManager` — 3 метода (create, revoke, cleanup)
+- `ChatService` — 11 методов (create/update/delete session, bulk delete, add/edit/delete message, branch, switch, rename branch)
+- `TelegramSessionService.set_session`
+- `AuditService.log`
+- `PaymentService.log_payment`
+- `UserSessionService` — 4 метода (create, revoke by jti, revoke by user-agent, cleanup)
+- а также сервисы очереди исходящих сообщений, КП, рабочей комнаты, карточек клиентов и закупок
 
-Каждый менеджер-метод = полная транзакция (`async with AsyncSessionLocal(): ... commit()`), поэтому retry автоматически получает свежую сессию.
+Каждый метод сервиса = полная транзакция (`async with AsyncSessionLocal(): ... commit()`), поэтому retry автоматически получает свежую сессию.
 
 ## Health Check
 
@@ -131,7 +132,7 @@ SQLite не возвращает место на диск после удале�
 
 ## Unit of Work (транзакции)
 
-Основная БД использует паттерн **Unit of Work**: репозитории **только** делают `flush()` (отправляют SQL в БД без коммита), а **коммит** выполняет вызывающий код — менеджер (`db/integration.py`), роутер или сервис.
+Основная БД использует паттерн **Unit of Work**: репозитории **только** делают `flush()` (отправляют SQL в БД без коммита), а **коммит** выполняет вызывающий код — доменный сервис (`modules/*/service.py`) или роутер.
 
 ```
 ┌──────────────────────────────────────────┐
@@ -156,8 +157,8 @@ SQLite не возвращает место на диск после удале�
 |------|-----------|------------|---------------|
 | **Репозитории** (`db/repositories/`) | Да | Нет | Нет |
 | **BaseRepository** (`create`, `update`, `delete`) | Да (автоматически) | Нет | Нет |
-| **Менеджеры** (`db/integration.py`) | Нет | Да (после всех операций) | Нет (обрабатывается session context) |
-| **Роутеры** (`app/routers/`) | Нет | Да (write-блоки с `AsyncSessionLocal`) | Нет |
+| **Доменные сервисы** (`modules/*/service.py`) | Нет | Да (после всех операций) | Нет (обрабатывается session context) |
+| **Роутеры** (`modules/*/router*.py`) | Нет | Да (write-блоки с `AsyncSessionLocal`) | Нет |
 | **`get_async_session()`** (FastAPI DI) | Нет | Да (автоматически при успехе) | Да (при исключении) |
 | **`get_session_context()`** | Нет | Да (автоматически при успехе) | Да (при исключении) |
 
@@ -170,7 +171,7 @@ async def create(self, entity):
     await self.session.flush()  # SQL INSERT, но не зафиксирован
     return entity
 
-# db/integration.py — коммит в менеджере
+# modules/core/service.py — коммит в доменном сервисе
 async def create_user(self, ...):
     async with AsyncSessionLocal() as session:
         repo = UserRepository(session)
@@ -196,17 +197,18 @@ async with AsyncSessionLocal() as session:
 
 ## Модели
 
-53 SQLAlchemy модели разделены по 16 доменным файлам `modules/{domain}/models.py`. `Base` определён в `db/database.py`. `db/models.py` — фасад-реэкспорт для backward compatibility.
+70 SQLAlchemy моделей разделены по 23 доменным файлам `modules/{domain}/models.py`. `Base` определён в `db/database.py`. `db/models.py` — фасад-реэкспорт для backward compatibility.
 
 | Домен | Файл | Модели |
 |-------|------|--------|
 | core | `modules/core/models.py` | User, UserIdentity, UserSession, Role, RolePermission, Workspace, WorkspaceMember, WorkspaceInvite, SystemConfig |
-| chat | `modules/chat/models.py` | ChatSession, ChatMessage, ChatSessionShare, ResourceShare |
+| chat | `modules/chat/models.py` | ChatSession, ChatSessionPrompt, ChatMessage, ChatSessionShare, ResourceShare |
 | telegram | `modules/channels/telegram/models.py` | BotInstance, TelegramSession + 13 Bot*-моделей |
 | whatsapp | `modules/channels/whatsapp/models.py` | WhatsAppInstance |
 | widget | `modules/channels/widget/models.py` | WidgetInstance |
+| mobile | `modules/channels/mobile/models.py` | MobileAppInstance, MobilePushToken |
 | llm | `modules/llm/models.py` | CloudLLMProvider, LLMPreset |
-| knowledge | `modules/knowledge/models.py` | KnowledgeCollection, KnowledgeDocument, FAQEntry, GitHubRepoProject |
+| knowledge | `modules/knowledge/models.py` | KnowledgeCollection, KnowledgeDocument, FAQEntry, GitHubRepoProject, RSSFeed, RSSFeedItem, GoogleDriveProject |
 | speech | `modules/speech/models.py` | TTSPreset |
 | monitoring | `modules/monitoring/models.py` | AuditLog, UsageLog, UsageLimits |
 | crm | `modules/crm/models.py` | AmoCRMConfig, AmoCRMSyncLog |
@@ -216,6 +218,12 @@ async with AsyncSessionLocal() as session:
 | sales | `modules/sales/models.py` | PaymentLog |
 | admin | `modules/admin/models.py` | UserConsent |
 | telephony | `modules/telephony/models.py` | GSMCallLog, GSMSMSLog |
+| google | `modules/google/models.py` | GoogleOAuthToken |
+| outbound | `modules/outbound/models.py` | OutboundMessage |
+| kp | `modules/kp/models.py` | KpQuote, KpTimerRule, KpEvent |
+| clients | `modules/clients/models.py` | ClientProfile |
+| procurement | `modules/procurement/models.py` | ProductOffer |
+| workroom | `modules/workroom/models.py` | WorkProject, WorkProjectChat, WorkUserState, WorkMessageLink |
 
 ### Добавление новой модели
 
@@ -295,7 +303,7 @@ sqlite3 data/secretary.db "PRAGMA foreign_key_check;"
 
 ## Тесты
 
-65 тестов в `tests/unit/`:
+Около 580 тестов в `tests/unit/`:
 
 ```bash
 pytest tests/unit/ -v -o asyncio_mode=auto

@@ -40,7 +40,7 @@ Agentic цикл выполняется на сервере. Фронтенд п
 │ Frontend │◄───────────────────│  Server   │
 │ ChatView │  tool_start/end    │  Router   │
 └─────────┘                     └────┬─────┘
-                                     │ loop (max 5)
+                                     │ loop (max 10)
                                      ▼
                                ┌──────────┐
                                │   LLM    │
@@ -61,7 +61,7 @@ Agentic цикл выполняется на сервере. Фронтенд п
   "type": "function",
   "function": {
     "name": "knowledge_search",
-    "description": "Search the knowledge base for relevant information.",
+    "description": "Search the knowledge base for relevant information. Use when the user asks something that might be answered by documentation.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -79,7 +79,7 @@ Agentic цикл выполняется на сервере. Фронтенд п
 ### Цикл работы (streaming endpoint)
 
 ```python
-for iteration in range(MAX_TOOL_ITERATIONS):  # max 5
+for iteration in range(MAX_TOOL_ITERATIONS):  # max 10
     # 1. Отправляем messages в LLM с tools=[knowledge_search]
     for event in llm.generate(messages, stream=True, tools=tools):
         if event.type == "content":
@@ -104,7 +104,7 @@ for iteration in range(MAX_TOOL_ITERATIONS):  # max 5
 
 | Параметр | Значение | Описание |
 |----------|----------|----------|
-| `MAX_TOOL_ITERATIONS` | 5 | Максимум итераций цикла (защита от бесконечного поиска) |
+| `MAX_TOOL_ITERATIONS` | 10 | Максимум итераций цикла (защита от бесконечного поиска) |
 | `top_k` | 5 | Результатов на один поисковый запрос |
 | `max_chars` | 3000 | Макс. символов контекста за один поиск |
 
@@ -125,6 +125,7 @@ Agentic RAG работает только с провайдерами, подд�
 | **Kimi (Moonshot)** | `true` | Agentic |
 | **Claude Bridge** | `false` (+ `supports_tools_emulated = true`) | One-shot (fallback), но веб-поиск работает |
 | **vLLM (Qwen2.5)** | `true` | Agentic |
+| **llama.cpp / Strata** (локальная модель) | `true` | Agentic |
 | **Google Gemini SDK** | `false` | One-shot (fallback) |
 | **Custom** | `true` | Agentic |
 
@@ -221,7 +222,7 @@ Agentic RAG активируется когда **все** условия вып
 3. `wiki_rag` инициализирован — сервис базы знаний доступен
 4. Провайдер поддерживает tools — `supports_tools = True` (эмуляция бриджа сюда НЕ считается, только веб-поиск)
 
-Проверяется функцией `_should_use_agentic_rag()` в `modules/chat/router.py`.
+Проверяется функцией `_should_use_agentic_rag()` в `modules/chat/facade.py`.
 
 ## Файлы
 
@@ -229,7 +230,7 @@ Agentic RAG активируется когда **все** условия вып
 |------|-----------|
 | `cloud_llm_service.py` | `BaseLLMProvider.supports_tools` / `supports_tools_emulated`, `generate_with_tools()` в `OpenAICompatibleProvider` |
 | `vllm_llm_service.py` | `VLLMLLMService.supports_tools`, `generate_with_tools()` |
-| `modules/chat/router.py` | `KNOWLEDGE_SEARCH_TOOL`, agentic loop, `_should_use_agentic_rag()`, `_execute_knowledge_search()` |
+| `modules/chat/facade.py` | `KNOWLEDGE_SEARCH_TOOL`, agentic loop, `_should_use_agentic_rag()`, `_execute_knowledge_search()` |
 | `admin/src/views/ChatView.vue` | `searchingQuery` ref, обработка `tool_start`/`tool_end`, inline индикатор |
 | `admin/src/api/chat.ts` | Расширение типа stream callback (`query`, `name`, `found`) |
 | `admin/src/plugins/i18n.ts` | Ключ `chatView.searchingKnowledge` (ru/en/kk) |

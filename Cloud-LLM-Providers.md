@@ -68,7 +68,7 @@ venv/bin/python scripts/seed_openrouter_provider.py
 
 После сидера остаётся:
 1. Зарегистрироваться на [openrouter.ai](https://openrouter.ai), получить API key
-2. В админке `/admin/llm` вставить ключ в провайдер `openrouter-default` и включить
+2. В админке, раздел LLM, вставить ключ в провайдер `openrouter-default` и включить
 3. Опционально — сделать default или выбрать в Telegram-ботах / виджетах через `llm_backend = cloud:openrouter-default`
 
 ### Настройка вручную (без сидера)
@@ -79,7 +79,7 @@ venv/bin/python scripts/seed_openrouter_provider.py
    - Тип: OpenRouter
    - API Key: ваш ключ
    - Модель: первая из цепочки
-   - В JSON `config` добавьте `"fallback_models": [...]` с нужным порядком
+   - Поля для цепочки в форме нет: `"fallback_models": [...]` с нужным порядком передаётся в `config` через API (`PUT /admin/llm/providers/{id}`)
 
 ## Google Gemini
 

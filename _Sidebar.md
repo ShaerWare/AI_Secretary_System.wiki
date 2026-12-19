@@ -39,12 +39,14 @@
 * [[Product-Search]]
 * [[Payments]]
 * [[Kanban]]
+* [[Tasks]]
 
 ### Система
 * [[Users]]
 * [[Settings]]
 * [[Backup]]
 * [[Wiki-RAG]]
+* [[Agentic-RAG]]
 * [[Deployment-Profiles]]
 * [[Internet-Access]]
 
@@ -64,6 +66,7 @@
 * [[Cloud-AI-Training]]
 * [[Response-Pipeline]]
 * [[API-Reference]]
+* [[Database]]
 * [[Troubleshooting]]
 
 ---

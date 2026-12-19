@@ -101,9 +101,11 @@
 
 | Роль | Описание | Удаление |
 |------|----------|----------|
+| **owner** | Владелец системы, полный доступ ко всем модулям | Нельзя |
 | **admin** | Полный доступ ко всем модулям | Нельзя |
 | **operator** | Чтение + запись ресурсов | Нельзя |
 | **viewer** | Только чтение | Нельзя |
+| **member** | Самостоятельно зарегистрированные: только свои чаты (`chat: edit`). Разрешения сбрасываются к этому набору при каждом запуске | Нельзя |
 
 Кастомные роли можно создавать с произвольным набором разрешений через API.
 
@@ -131,6 +133,7 @@ CLI-инструмент `manage_users.py` использует legacy-роли.
 | user | operator |
 | web | operator |
 | guest | viewer |
+| member | member |
 
 ## Сессии и аутентификация
 
@@ -182,11 +185,15 @@ python scripts/manage_users.py delete alice                   # Удалить
 | `POST` | `/admin/auth/login` | Вход (username + password) | Rate-limited |
 | `GET` | `/admin/auth/me` | Текущий пользователь | Авторизация |
 | `GET` | `/admin/auth/profile` | Полный профиль | Авторизация |
-| `PUT` | `/admin/auth/profile` | Обновить display name | settings:edit |
-| `POST` | `/admin/auth/change-password` | Сменить пароль (отзывает все сессии) | settings:edit |
+| `PUT` | `/admin/auth/profile` | Обновить display name | Авторизация (кроме guest) |
+| `POST` | `/admin/auth/change-password` | Сменить пароль (отзывает все сессии) | Авторизация (кроме guest) |
 | `GET` | `/admin/auth/sessions` | Активные сессии | Авторизация |
 | `DELETE` | `/admin/auth/sessions/{jti}` | Отозвать сессию | Авторизация |
 | `GET` | `/admin/auth/permissions` | Разрешения текущего пользователя | Авторизация |
+| `GET` | `/admin/auth/signup/config` | Включена ли самостоятельная регистрация | Публичный |
+| `POST` | `/admin/auth/signup/challenge` | Задание антибот-проверки | Публичный |
+| `POST` | `/admin/auth/register` | Самостоятельная регистрация (см. [[Registration]]) | Rate-limited |
+| `POST` | `/admin/auth/recover` | Восстановление доступа по 12 словам | Rate-limited |
 
 ### Воркспейс и участники
 
